@@ -246,10 +246,10 @@ It can also play the levels of the first game, *Speedy Blupi* (*Speedy Eggbert*)
   its cheats and blocks, work like they do there. The levels that you make yourself follow the game that their
   background comes from, and levels for several players always follow the second game.
 - The six saved games are shared: each one remembers which game it belongs to, and the list shows it.
-- The level editor has the items of both games. The Dream blocks are the last item of the fifth button, and an arrow on
-  the background screen leads to the first game's 24 backgrounds. The first game's lava is the last item of the sixth
-  button, and looks the same on every background. The usual lava looks like that of the game that the background comes
-  from. Your own levels can mix everything.
+- The level editor has the items of both games. The Dream blocks are the last item of the fifth button, and an arrow
+  on the background screen leads to the first game's 24 backgrounds. The first game's lava is next to the usual one in
+  the sixth button, and looks the same on every background. The usual lava looks like that of the game that the
+  background comes from. Your own levels can mix everything.
 - When you import a level of the first game from a file, it gets the first game's lava, background and rules. The files
   don't say which game they are from, so it is known by its Dream blocks, or by lava without anything that only the
   second game has. For other levels, choose one of the first game's backgrounds.

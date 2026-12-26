@@ -1561,9 +1561,9 @@ static Phase table[] =
 			},
 			{
 				WM_DECOR6,
-				0,{ 13, 8, 9, 107, 26, 42, 41, 131, 143, 132, 101, 120, 122, IC_BT_LAVAFIRST }, // original: not the last one
+				0,{ 13, 8, 9, 107, 26, IC_BT_LAVAFIRST, 42, 41, 131, 143, 132, 101, 120, 122 }, // original: without IC_BT_LAVAFIRST
 				11, 221,
-				{ 13, 1006, 1007, 1063, 1018, 1028, 1027, 1077, 1083, 1078, 1064, 1069, 1071, TX_LAVAFIRST }
+				{ 13, 1006, 1007, 1063, 1018, TX_LAVAFIRST, 1028, 1027, 1077, 1083, 1078, 1064, 1069, 1071 }
 			},
 			{
 				WM_DECOR7,
@@ -3151,6 +3151,21 @@ void CEvent::AdaptView()
 	MouseSprite(m_oldMousePos);
 }
 
+// Not in the original: the lava of the first game is next to the other one, but only if its pictures are there. Without
+// it, the menu is this one.
+
+#define TRAPLAVA	4		// its place in the menu
+#define TRAPFIRST	12		// its number for CDecor::PlaceDecor5: the original items have the ones before
+
+static int g_iconTrap[] = { 12, 8, 9, 107, 26, 42, 41, 131, 143, 132, 101, 120, 122 };
+static int g_tipTrap[] = { 12, 1006, 1007, 1063, 1018, 1028, 1027, 1077, 1083, 1078, 1064, 1069, 1071 };
+
+static int GetTrap(int menu)
+{
+	if (!HasFirstGame() || menu < TRAPLAVA) return menu;
+	return (menu == TRAPLAVA) ? TRAPFIRST : menu - 1;
+}
+
 // Not in the original: the menu with the start places also has the other colors, next to the first ones. The items keep the
 // numbers that CDecor::PlaceDecor10 knows: these are the last ones. In a level for battles, they are teams. In the others,
 // they are for co-op, also in those of the player: the original only has the first color there.
@@ -3206,14 +3221,19 @@ BOOL CEvent::CreateButtons()
 			iconMenu = g_iconStart;
 			toolTips = bBattle ? g_tipStart : g_tipCoop;
 		}
+		if (m_phase == WM_PHASE_BUILD && message == WM_DECOR6 && !HasFirstGame()) // not in the original
+		{
+			iconMenu = g_iconTrap;
+			toolTips = g_tipTrap;
+		}
 		nbMenu = iconMenu[0];
 		if (!m_bBuildOfficialMissions && m_phase == WM_PHASE_BUILD && message == WM_DECOR11)
 		{
 			nbMenu -= 3;  // original: 0x41d246 (sub ecx, 6 on the menu count), without the last three colors
 		}
-		if (m_phase == WM_PHASE_BUILD && (message == WM_DECOR5 || message == WM_DECOR6) && !HasFirstGame())
+		if (m_phase == WM_PHASE_BUILD && message == WM_DECOR5 && !HasFirstGame())
 		{
-			nbMenu--;  // not in the original: the Dream blocks and this lava need the pictures of the first game
+			nbMenu--;  // not in the original: the Dream blocks need the pictures of the first game
 		}
 
 		if (message == WM_DECOR11) g_nbMenuStart = nbMenu;
@@ -6859,7 +6879,7 @@ BOOL CEvent::BuildDown(POINT pos, int fwKeys, BOOL bMix)
 		}
 		if (GetState(WM_DECOR6) == 1) {
 			cel = m_pDecor->ScreenPosToCelPos(pos);
-			m_pDecor->PlaceDecor5(cel, GetMenu(WM_DECOR6), fwKeys, bMix);
+			m_pDecor->PlaceDecor5(cel, GetTrap(GetMenu(WM_DECOR6)), fwKeys, bMix); // original: without GetTrap
 		}
 		if (GetState(WM_DECOR7) == 1) {
 			cel = m_pDecor->ScreenPosToCelPos(pos);
