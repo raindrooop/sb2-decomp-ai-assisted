@@ -38,6 +38,21 @@ static volatile LONG	g_state = STATE_NONE;
 static DWORD			g_time;			// when it has asked
 static char				g_new[40];		// empty: there is no newer version
 
+// Is this second number of a version newer? 3 is newer than 21, see VERSION.
+
+static BOOL IsNewerPart(int other, int own)
+{
+	int		i, a = other, b = own;
+
+	if (other == 0 || own == 0) return other > own;
+	for (i = 10; i <= 1000; i *= 10)
+	{
+		if (other < i) a *= 10;
+		if (own < i) b *= 10;
+	}
+	return a > b;
+}
+
 // Reads "1.2" or "v1.2.3". The numbers that are not there are 0.
 
 static BOOL GetNumbers(const WCHAR* pText, int* pNumber)
@@ -117,7 +132,7 @@ static unsigned __stdcall CheckThread(void*)
 	if (pTag != NULL && GetNumbers(pTag + wcslen(PAGETAG), other) && GetNumbers(L"" VERSION, own))
 	{
 		for (i = 0; i < NBNUMBER - 1 && other[i] == own[i]; i++);
-		if (other[i] > own[i])
+		if ((i == 1) ? IsNewerPart(other[1], own[1]) : (other[i] > own[i]))
 		{
 			sprintf(g_new, "%d.%d", other[0], other[1]);
 			if (other[2] != 0) sprintf(g_new + strlen(g_new), ".%d", other[2]);
