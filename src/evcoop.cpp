@@ -16,6 +16,7 @@
 #include "network.h"
 #include "notice.h"
 #include "pixmap.h"
+#include "replay.h"
 #include "resource.h"
 #include "settings.h"
 #include "sound.h"
@@ -2373,6 +2374,11 @@ void CEvent::TreatCoop(CoopEvent* pEvent)
 			CopySave(); // it is already over, but it had new doors
 			return;
 		}
+		if (CoopIsReplay())
+		{
+			DemoCoopLevel();
+			return;
+		}
 		bGoesOn = (!IsCoopLobby() && m_phase != WM_PHASE_WIN && !CoopIsBattle()); // what is said and typed stays
 		SetGame(CoopGetGame());
 		m_bPrivate = (CoopGetMission() > COOP_CUSTOM);
@@ -2423,7 +2429,7 @@ void CEvent::TreatCoop(CoopEvent* pEvent)
 	case COOPEVENT_REVIVE:
 		if (!CoopIsPlaying()) return;
 		m_pDecor->CoopTell(TX_REVIVED, CoopGetName(pEvent->player));
-		m_pDecor->JoinAgain();
+		if (!CoopIsReplay()) m_pDecor->JoinAgain();
 		return;
 
 	case COOPEVENT_BACK:
@@ -2504,5 +2510,56 @@ void CEvent::TreatCoop(CoopEvent* pEvent)
 		return;
 	}
 
-	CoopPushChat(text);
+	if (!CoopIsReplay()) CoopPushChat(text);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+// Demos with several players, see replay.h
+
+// Begins the one for this level. Returns FALSE if there is none: then the demo of the original is played.
+
+BOOL CEvent::DemoCoopStart(int mission)
+{
+	if (!ReplayOpen(mission)) return FALSE;
+
+	CoopKeepCheats(TRUE);
+	CoopReplay();
+	NetStep(); // the players and the level: see DemoCoopLevel
+	if (m_phase == WM_PHASE_PLAY && CoopIsPlaying())
+	{
+		NetStep(); // it begins
+		if (CoopGetState() == COOP_PLAY) return TRUE;
+	}
+	DemoCoopStop();
+	return FALSE;
+}
+
+// The level is there, with those who play from the beginning.
+
+void CEvent::DemoCoopLevel()
+{
+	m_bPrivate = TRUE;
+	m_private = ReplayGetMission();
+	g_bTalk = FALSE;
+	g_nbTalk = 0;
+	NoticeReset(TRUE);
+	WatchReset();
+	LivesReset();
+	ChangePhase(WM_PHASE_PLAY);
+	if (m_phase == WM_PHASE_PLAY) CoopReady();
+}
+
+// Everything is like before it.
+
+void CEvent::DemoCoopStop()
+{
+	if (!ReplayIsOn()) return;
+	CoopClose();
+	ReplayClose();
+	CoopKeepCheats(FALSE);
+	g_bTalk = FALSE;
+	g_nbTalk = 0;
+	NoticeReset(TRUE);
+	WatchReset();
+	LivesReset();
 }

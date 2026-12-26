@@ -306,7 +306,7 @@ void UpdateFrame(void)
 				from += part;
 				if (g_bStepBegin) g_levelStep = (g_levelStep + 1) & 0x7fff;
 
-				if (g_pEvent->IsDemo()) g_pDecor->MoveStepDemo();
+				if (g_pEvent->IsDemo() && !CoopIsOn()) g_pDecor->MoveStepDemo();
 				else g_pDecor->MoveStep();
 				if (g_bStepEnd) g_pEvent->DemoStep();
 				if (g_nbReset != reset && (g_stepTo != STEPONE || to % STEPONE != 0)) return; // the next demo has begun

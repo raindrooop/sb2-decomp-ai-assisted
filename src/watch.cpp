@@ -91,7 +91,7 @@ static int GetLivesList(int* pList)
 {
 	int		i, nb = 0;
 
-	pList[nb++] = CoopGetSelf();
+	if (!CoopIsReplay()) pList[nb++] = CoopGetSelf();
 	for (i = 0; i < MAXCOOP; i++)
 	{
 		if (i != CoopGetSelf() && (CoopIsFighting(i) || CoopIsIdle(i) || CoopGetPlayerLives(i) == 0)) pList[nb++] = i;
@@ -213,6 +213,7 @@ static BOOL		g_bWatch = FALSE;		// has it begun?
 static int		g_watched = -1;			// the player that the camera follows, or -1
 static BOOL		g_bFree = FALSE;		// the player moves the camera
 static BOOL		g_bGlide = FALSE;		// it begins to go to another place
+static BOOL		g_bPlace = FALSE;		// it is there at once: a demo begins with the players in the middle
 static int		g_keyLast = 0;
 static int		g_keyDone = 0;			// WatchKey has already treated these
 static double	g_camX, g_camY;			// the middle of the picture
@@ -226,6 +227,7 @@ static double	g_freeTime;				// how long a key has been pressed
 void WatchReset()
 {
 	g_bWatch = FALSE;
+	g_watched = -1;
 }
 
 static BOOL CanWatch(int player)
@@ -377,7 +379,7 @@ void CDecor::WatchStep()
 	{
 		g_bWatch = TRUE;
 		g_bFree = FALSE;
-		g_watched = -1;
+		if (!CoopIsReplay()) g_watched = -1; // a recording may already have said it
 		g_keyLast = m_keyPress; // what was for Blupi
 		g_keyDone = 0;
 		if (!CoopIsIdle(CoopGetSelf())) // IdleBegin has already done it
@@ -386,6 +388,7 @@ void CDecor::WatchStep()
 			m_nbVies = 0;
 		}
 		WatchTakeView();
+		g_bPlace = CoopIsReplay();
 	}
 	key = m_keyPress & ~g_keyLast & ~g_keyDone;
 	if (key != 0) Press(key);
@@ -480,6 +483,12 @@ void CDecor::WatchMove()
 		view = GetPosView(GetPosDecor(pos)); // like his own camera
 		x = view.x + g_viewDim.x / 2;
 		y = view.y + g_viewDim.y / 2;
+		if (g_bPlace)
+		{
+			g_bPlace = FALSE;
+			g_camX = x;
+			g_camY = y;
+		}
 		if (g_bGlide || abs(pos.x - g_placePos.x) > PLACEJUMP || abs(pos.y - g_placePos.y) > PLACEJUMP)
 		{
 			g_bGlide = FALSE;
@@ -527,7 +536,7 @@ void CDecor::WatchDraw()
 	BOOL		bWon = IsWon();
 
 	if (LivesAreCounted()) LivesDraw();
-	if (!CoopIsWatching() || !g_bWatch || ShareIsWatching()) return;
+	if (!CoopIsWatching() || !g_bWatch || ShareIsWatching() || CoopIsReplay()) return;
 
 	id = CoopIsIdle(CoopGetSelf()) ? TX_WATCHIDLE : !CoopIsBattle() ? TX_WATCHNOLIFE : CoopIsLate() ? TX_WATCHLATE : TX_WATCHLOST;
 	LoadString(id, text, 100);

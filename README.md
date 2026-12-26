@@ -25,7 +25,7 @@ https://github.com/user-attachments/assets/dfc3cd0d-f9e6-451a-a1a0-642f7b95dc0a
   [over the internet](#over-the-internet) with a short join code. Everybody has their own color, doors and chests are
   shared, vehicles never run out, and there is a chat with bubbles above the heads. Friends can also join a game that is
   already running. The levels that you made yourself can be played together too, and lives can be counted for each
-  player.
+  player. The demos on the title screen show how that looks.
 - **Emotes:** hold V in co-op and battles to wave, laugh, dance, explode and more, with the game's own animations and
   sounds.
 - **[Battles](#battles):** the original's battles are for up to 8 players now. They use the same connection as co-op,
@@ -263,8 +263,10 @@ It can also play the levels of the first game, *Speedy Blupi* (*Speedy Eggbert*)
 - The menus can look like those of either game, whichever you play. The button with a 1 or a 2 on the player screen
   changes it, and `data\settings.def` keeps the choice. The first game's menus come from its own pictures; only the
   buttons that it didn't have are those of the second game.
-- The demos on the title screen are those of both games, whatever the menus look like: 7 of the first and 10 of the
-  second. They come in a random order. When all have been shown, they are shuffled again.
+- The demos on the title screen show co-op: up to 8 players go through the levels of the original demos together, 7 of
+  the first game and 10 of the second, whatever the menus look like. They come in a random order. When all have been
+  shown, they are shuffled again. The program only has recordings of what the players do (`resource/demos`), the levels
+  come from your copy of the games. If one of these levels has been changed, its original demo is shown instead.
 - Both games have levels for battles: 10 in the first game and 12 in the second. See [Battles](#battles).
 - Without the first game's files, none of this appears.
 

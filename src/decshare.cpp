@@ -83,15 +83,17 @@ static int		g_holderSerial[NBLEVEL];
 static int		g_holderX[NBLEVEL];				// where the crate was when he took it
 static int		g_truth[NBLEVEL];				// the place of a crate nobody has, or -1: as in the level
 
-static Grab		g_grab[MAXCOOP];				// the crates as they are shown, and those of this player
+// The last place in all these lists is for who looks at a demo (CoopReplay).
+
+static Grab		g_grab[MAXCOOP + 1];			// the crates as they are shown, and those of this player
 static int		g_serial;
 static BOOL		g_bCancel;						// somebody else was faster
 static BOOL		g_bGhost[NBLEVEL];
 static int		g_out;							// how Blupi comes out of a crate: OUT_LEFT...
 static int		g_against;						// the last step when he has pushed a crate that somebody else has
-static int		g_crateWay[MAXCOOP];			// where the crates of each player went at last, not 0
-static int		g_shift[MAXCOOP];				// how far the others are shown from their place, because of a crate
-static int		g_shownX[MAXCOOP];				// where they were shown
+static int		g_crateWay[MAXCOOP + 1];			// where the crates of each player went at last, not 0
+static int		g_shift[MAXCOOP + 1];				// how far the others are shown from their place, because of a crate
+static int		g_shownX[MAXCOOP + 1];				// where they were shown
 static POINT	g_target[NBLEVEL];				// where a homing bomb of another player goes
 static int		g_justOut;						// the number of the vehicle where Blupi has got out, or -1
 static POINT	g_blupi;						// where Blupi was at the end of the last step
@@ -102,14 +104,14 @@ static int		g_watchTime;					// since when, in parts of a step, or -1
 static POINT	g_watchFrom, g_watchPos;
 
 // The door where each player is, or -1. All go through g_leave.
-static int		g_door[MAXCOOP];
-static POINT	g_doorPos[MAXCOOP];
+static int		g_door[MAXCOOP + 1];
+static POINT	g_doorPos[MAXCOOP + 1];
 
 // Everybody at the goal, see GoalWait.
-static BOOL		g_goal[MAXCOOP];				// he waits there
-static BOOL		g_bTouched[MAXCOOP];			// he was there, or still is
-static POINT	g_goalPos[MAXCOOP];				// his place
-static int		g_goalStep[MAXCOOP];			// when the others have read it
+static BOOL		g_goal[MAXCOOP + 1];				// he waits there
+static BOOL		g_bTouched[MAXCOOP + 1];			// he was there, or still is
+static POINT	g_goalPos[MAXCOOP + 1];				// his place
+static int		g_goalStep[MAXCOOP + 1];			// when the others have read it
 static int		g_goalNum;						// the object where this player waits, or has waited
 static int		g_goalTime;						// since when
 static int		g_goalKeys;						// the keys that were already down
@@ -118,7 +120,7 @@ static POINT	g_goalFrom;						// the way to his place, and since when he is on i
 static int		g_goalWay;
 static int		g_goalFree;						// he has gone on, and doesn't stop there for so many steps
 static int		g_goalAgain;					// see ShareGoalEnter
-static int		g_doorStep[MAXCOOP];			// when the others were told about it
+static int		g_doorStep[MAXCOOP + 1];			// when the others were told about it
 static int		g_leave;
 
 // The bombs that were taken away here before the one who has put them down is seen doing it.

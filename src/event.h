@@ -149,6 +149,9 @@ public:
 	BOOL	IsPrivate();
 
 	void	DemoStep();
+	BOOL	DemoCoopStart(int mission);	// not in the original, like the next two
+	void	DemoCoopLevel();
+	void	DemoCoopStop();
 
 	void	IntroStep();
 	void	SetNbVies(int lives);

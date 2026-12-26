@@ -192,6 +192,9 @@ CoopAction;
 
 extern BOOL		CoopHost(CLink* pLink, const char* pName, int color, BOOL bFirstGame, BOOL bBattle = FALSE);
 extern BOOL		CoopJoin(CLink* pLink, const char* pName, int color, BOOL bFirstGame, BOOL bBattle = FALSE);
+extern void		CoopReplay();			// a demo: see replay.h
+extern BOOL		CoopIsReplay();
+extern int		CoopPackMoves(BYTE* pBuffer, int step, int nb, const BYTE* pPlayer, const CoopSample* pSample);
 extern void		CoopClose();
 extern void		CoopUpdate();
 extern BOOL		CoopGetEvent(CoopEvent* pEvent);

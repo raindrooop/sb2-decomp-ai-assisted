@@ -11,6 +11,7 @@
 #include "def.h"
 #include "step.h"
 #include "colors.h"
+#include "replay.h"
 #include "resource.h"
 //#include "pixmap.h"
 //#include "sound.h"
@@ -7154,6 +7155,7 @@ BOOL CEvent::DemoPlayStart()
 	FILE* file = NULL;
 	DemoHeader	header;
 	int			nb, world, time, total, mission, music;
+	BOOL		bFirst;
 
 	// original: mission = m_demoNumber + 300
 	if (m_demoNumber >= g_nbDemo)
@@ -7164,11 +7166,32 @@ BOOL CEvent::DemoPlayStart()
 	if (g_nbDemo == 0) return FALSE;
 	mission = g_demo[m_demoNumber++];
 
+	SetDemoGame((mission < DEMO_SECOND) ? GAME_FIRST : GAME_SECOND); // not in the original
+
+	// not in the original: the same level with several players
+	if (m_pDemoBuffer != NULL) free(m_pDemoBuffer);
+	m_pDemoBuffer = NULL;
+	DemoCoopStop();
+	bFirst = !m_bDemoPlay;
+	m_bDemoPlay = TRUE;
+	if (DemoCoopStart(mission))
+	{
+		music = m_pDecor->GetMusic();
+		if (bFirst && music > 0) m_pSound->PlayMusic(m_hWnd, music);
+		m_bDemoRec = FALSE;
+		m_demoTime = 0;
+		m_keyPress = KEY_NONE;
+		m_pDecor->KeyChange(KEY_NONE);
+		InitRandom();
+		m_pDecor->SetTime(0);
+		m_speed = SPEEDONE;
+		return TRUE;
+	}
+	m_bDemoPlay = !bFirst;
+
 	m_pDemoBuffer = (DemoEvent*)malloc(MAXDEMO * sizeof(DemoEvent));
 	if (m_pDemoBuffer == NULL)  return FALSE;
 	memset(m_pDemoBuffer, 0, MAXDEMO * sizeof(DemoEvent));
-
-	SetDemoGame((mission < DEMO_SECOND) ? GAME_FIRST : GAME_SECOND); // not in the original
 	GetDemoPath(filename, mission);
 	file = fopen(filename, "rb");
 	if (file == NULL)
@@ -7220,6 +7243,7 @@ void CEvent::DemoPlayStop()
 		free(m_pDemoBuffer);
 		m_pDemoBuffer = NULL;
 	}
+	DemoCoopStop(); // not in the original
 	m_bDemoPlay = FALSE;
 	m_bDemoRec = FALSE;
 	m_demoTime = 0;
@@ -7263,6 +7287,12 @@ void CEvent::DemoStep()
 				return;
 			}
 		}
+	}
+
+	if (CoopIsReplay() && ReplayIsOver(CoopGetStep())) // not in the original
+	{
+		if (!DemoPlayStart()) DemoPlayStart();
+		return;
 	}
 
 	m_demoTime++;

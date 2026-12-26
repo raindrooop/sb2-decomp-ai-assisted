@@ -237,6 +237,7 @@
     <ClCompile Include="src\sound_dx.cpp" />
     <ClCompile Include="src\newversion.cpp" />
     <ClCompile Include="src\notice.cpp" />
+    <ClCompile Include="src\replay.cpp" />
     <ClCompile Include="src\watch.cpp" />
     <ClCompile Include="src\cheats.cpp" />
     <ClCompile Include="src\decjoin.cpp" />
@@ -278,6 +279,7 @@
     <ClInclude Include="src\coop.h" />
     <ClInclude Include="src\newversion.h" />
     <ClInclude Include="src\notice.h" />
+    <ClInclude Include="src\replay.h" />
     <ClInclude Include="src\watch.h" />
     <ClInclude Include="src\cheats.h" />
     <ClInclude Include="src\emote.h" />
