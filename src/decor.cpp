@@ -49,6 +49,7 @@ CDecor::CDecor()
 	m_bSuperBlupi = FALSE;
 	m_bDrawSecret = FALSE;
 	m_bBuildOfficialMissions = FALSE;
+	m_bBuildBattle = FALSE;
 	m_bNetPacked = FALSE;
 	m_bNetMovePredict = TRUE; // these two and the next numbers are not used any more
 	m_bNetDebug = FALSE;
@@ -157,11 +158,12 @@ void CDecor::InitDecor()
 	m_moveObject[1].channel = CHELEMENT;
 	m_moveObject[1].icon = 29;
 	// original: 0x403660 does not touch m_blupiFifoPos
-	for (i = 0; i < MAXNETPLAYER; i++)
+	for (i = 0; i < NBTEAM; i++) // original: MAXNETPLAYER
 	{
 		m_blupiStartPos[i] = POINT( 194, 192 + BLUPIOFFY );
 		m_blupiStartDir[i] = DIR_RIGHT;
 	}
+	m_startTeams = 0;
 	m_blupiAction = ACTION_STOP;
 	m_blupiPhase = 0;
 	m_blupiIcon = 0;
@@ -748,6 +750,7 @@ void CDecor::Build(RECT rect)
 
 	if (m_phase == WM_PHASE_BUILD)
 	{
+		DrawStarts(posDecor); // not in the original
 		for (int i = 3; i >= 0; i--)
 		{
 			int channel = i > 0 ? CHBLUPI1 - 1 + i : CHBLUPI;

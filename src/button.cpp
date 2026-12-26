@@ -134,8 +134,7 @@ void CButton::Draw()
 	pos = m_pos;
 	if (m_nbMenu > 0 && (m_bEnable || m_bDemo)) // original: 0x402670, no pictogram on a disabled button
 	{
-		m_pPixmap->DrawIcon(-1, CHBUTTON + m_type,
-			m_iconMenu[m_selMenu] + 6, pos);
+		DrawMenuIcon(m_iconMenu[m_selMenu], pos);
 	}
 
 	if (m_nbMenu == 1 || !m_bEnable || !m_bMousePress)	 return;
@@ -145,7 +144,7 @@ void CButton::Draw()
 	for (i = 0; i<m_nbMenu; i++)
 	{
 		m_pPixmap->DrawIcon(-1, CHBUTTON + m_type, i == m_selMenu ? 1 : 0, pos);
-		m_pPixmap->DrawIcon(-1, CHBUTTON + m_type, m_iconMenu[i] + 6, pos);
+		DrawMenuIcon(m_iconMenu[i], pos);
 		pos.x += m_dim.x - 1;
 	}
 }
@@ -159,6 +158,14 @@ m_bRedraw = TRUE;
 }
 //////////////////////////////////////////////
 */
+
+// Not in the original.
+
+void CButton::DrawMenuIcon(int icon, POINT pos)
+{
+	if (icon >= MENU_COLOR) m_pPixmap->DrawIcon(-1, CHCOLOR, icon - MENU_COLOR, pos);
+	else m_pPixmap->DrawIcon(-1, CHBUTTON + m_type, icon + 6, pos);
+}
 
 // Not in the original.
 

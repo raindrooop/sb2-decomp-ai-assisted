@@ -2129,6 +2129,22 @@ void CEvent::CoopTakeSave()
 	m_pDecor->SetBuildOfficialMissions(FALSE);
 }
 
+// All players must begin at the same places: a level of the editor only has them for the teams 5 to 8 (LevelTeams) if
+// nobody has an older version. Otherwise it is as if they weren't there.
+
+static int	g_oldPlayer = -1;
+
+static void ChooseTeams(DescFile* pDesc)
+{
+	LevelTeams*	pTeams = GetLevelTeams(pDesc);
+
+	g_oldPlayer = -1;
+	if (pTeams == NULL) return;
+	if (CoopIsBattle()) g_oldPlayer = CoopFindOld();
+	if (CoopIsBattle() && g_oldPlayer == -1) pTeams->bUse = TRUE;
+	else ZeroMemory(pTeams, sizeof(LevelTeams));
+}
+
 // Sends a level to everybody. COOPEVENT_LEVEL comes next, for the host like for the others. bRefill: the last one is
 // finished or lost, so they all have their lives again.
 
@@ -2142,7 +2158,11 @@ BOOL CEvent::CoopGo(int mission, BOOL bRefill)
 	pLevel = m_pDecor->CoopReadLevel(m_gamer, mission, &size, &bOriginal);
 	if (pLevel == NULL) return FALSE;
 
-	if (CoopCheckLevel(pLevel, size)) bOK = CoopStart(mission, pLevel, size, bOriginal, g_doors, m_pDecor->CoopGetAllDoors(), bRefill);
+	if (CoopCheckLevel(pLevel, size))
+	{
+		ChooseTeams((DescFile*)pLevel);
+		bOK = CoopStart(mission, pLevel, size, bOriginal, g_doors, m_pDecor->CoopGetAllDoors(), bRefill);
+	}
 	free(pLevel);
 	return bOK;
 }
@@ -2333,6 +2353,8 @@ void CEvent::TreatCoop(CoopEvent* pEvent)
 		WatchReset();
 		ChangePhase(WM_PHASE_PLAY);
 		if (CoopIsLost()) m_pDecor->CoopTell(TX_COOPALLLOST);
+		if (CoopIsHost() && g_oldPlayer != -1) m_pDecor->CoopTell(TX_BATTLEOLDPLAYER, CoopGetName(g_oldPlayer));
+		g_oldPlayer = -1;
 		if (m_phase == WM_PHASE_PLAY)
 		{
 			CoopReady();
@@ -2351,6 +2373,9 @@ void CEvent::TreatCoop(CoopEvent* pEvent)
 		m_pDecor->JoinAgain();
 		return;
 
+	case COOPEVENT_OLD:
+		m_pDecor->CoopTell(TX_BATTLEOLDWATCH, CoopGetName(pEvent->player));
+		return;
 	case COOPEVENT_ENTER:
 		CheatsEnter();
 		ShareGoalEnter();

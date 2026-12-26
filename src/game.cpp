@@ -77,6 +77,7 @@ int GetWorldGame(int world)
 {
 	if ( g_gameDemo == GAME_FIRST && world >= DEMO_FIRST )  return GAME_FIRST;
 	if ( IsFirstBattle(world) )  return GAME_FIRST;
+	if ( g_game == GAME_FIRST && world > 100 && world <= 100+NBBATTLE_FIRST )  return GAME_FIRST; // in the editor
 	return (g_game == GAME_FIRST && world <= 99) ? GAME_FIRST : GAME_SECOND;
 }
 
@@ -95,7 +96,18 @@ void GetWorldPath(char* pFilename, int world)
 
 void GetWorldCopyPath(char* pFilename, int world)
 {
-	sprintf(pFilename, "data\\world%.3d-%d.blp", world, GetWorldGame(world));
+	int		game = GetWorldGame(world);
+
+	if ( IsFirstBattle(world) )  world += 100-COOP_BATTLE; // as in the editor
+	sprintf(pFilename, "data\\world%.3d-%d.blp", world, game);
+}
+
+// Is this level of the editor one for battles? Those of the first game have the numbers of their files here.
+
+BOOL IsBattleWorld(int world)
+{
+	if ( g_game == GAME_FIRST )  return world > 100 && world <= 100+NBBATTLE_FIRST;
+	return world > COOP_BATTLE && world <= COOP_BATTLE+NBBATTLE;
 }
 
 // The progress of a player in the first game. That of the second one is where it has always been.

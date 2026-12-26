@@ -27,6 +27,7 @@
 #define MAXGAMER		8 // maximum save files
 #define MAXNETPLAYER	4 // maximum players connected to a network session
 #define MAXTEAM			4 // maximum teams and blupi colors
+#define DESIGN_BLUPI5	8 // not in the original: the number of the red Blupi for CDecor::PlaceDecor10, then purple, pink and white
 #define NBTEAM			8 // not in the original: teams of a battle, each with its own color. MAXTEAM is for what the files of the levels have
 #define MAXCOLOR		8 // not in the original: the colors of Blupi, with those that are made by the game (colors.cpp)
 #define MAXARROW		64 // directions of the arrows in CHARROW

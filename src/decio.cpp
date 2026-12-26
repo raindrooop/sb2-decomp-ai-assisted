@@ -97,6 +97,7 @@ BOOL CDecor::Write(int gamer, int mission, BOOL bUser)
 {
 	char filename[FILENAME_MAX];
 	DescFile* pBuffer = NULL;
+	static MoveObject moveObject[MAXMOVEOBJECT];	// not in the original, see BattleWriteTeams
 	FILE* file;
 	int* blupiDir;
 	POINT* blupiPos;
@@ -132,6 +133,9 @@ BOOL CDecor::Write(int gamer, int mission, BOOL bUser)
 		pBuffer->blupiDir[i] = m_blupiStartDir[i];
 	}
 
+	memcpy(moveObject, m_moveObject, sizeof(moveObject));
+	BattleWriteTeams(pBuffer, moveObject);
+
 	nb = fwrite(pBuffer, sizeof(DescFile), 1, file);
 	if (nb < 1) goto error;
 
@@ -141,7 +145,7 @@ BOOL CDecor::Write(int gamer, int mission, BOOL bUser)
 	nb = fwrite(m_bigDecor, sizeof(Cellule), MAXCELX * MAXCELY, file);
 	if (nb < MAXCELX * MAXCELY) goto error;
 
-	nb = fwrite(m_moveObject, sizeof(MoveObject), MAXMOVEOBJECT, file);
+	nb = fwrite(moveObject, sizeof(MoveObject), MAXMOVEOBJECT, file); // original: m_moveObject
 	if (nb < MAXMOVEOBJECT) goto error;
 
 	free(pBuffer);
@@ -193,6 +197,8 @@ BOOL CDecor::Read(int gamer, int mission, BOOL bUser)
 	char world[MAX_PATH];
 	const BYTE* pLevel = NULL;	// not in the original, see ReadPart
 	int rest = 0;
+	LevelTeams* pTeams;
+	BOOL bHost;
 
 	char debug[100];
 	sprintf(debug, "CDecor::Read(%d, %d, %d) start\n", gamer, mission, bUser);
@@ -212,6 +218,7 @@ BOOL CDecor::Read(int gamer, int mission, BOOL bUser)
 		rest = g_readSize;
 	}
 	bFirstGame = bGame && GetWorldGame(mission) == GAME_FIRST;
+	bHost = (pLevel != NULL);
 	
 	file = (pLevel != NULL) ? NULL : fopen(filename, "rb");
 	if (file == NULL && pLevel == NULL) goto error;
@@ -239,6 +246,11 @@ BOOL CDecor::Read(int gamer, int mission, BOOL bUser)
 		m_blupiStartPos[i] = pBuffer->blupiPos[i];
 		m_blupiStartDir[i] = pBuffer->blupiDir[i];
 	}
+
+	// not in the original: the start places of more teams. All players must have the same ones, so the host decides.
+	pTeams = GetLevelTeams(pBuffer);
+	if (pTeams != NULL && bHost && !pTeams->bUse) pTeams = NULL;
+	if (pTeams != NULL) BattleReadTeams(pTeams);
 
 	nb = ReadPart(m_decor, sizeof(Cellule), MAXCELX * MAXCELY, file, &pLevel, &rest);
 	if (nb < MAXCELX * MAXCELY) goto error;
@@ -276,6 +288,8 @@ BOOL CDecor::Read(int gamer, int mission, BOOL bUser)
 		nb = ReadPart(m_moveObject, sizeof(MoveObject), MAXMOVEOBJECT, file, &pLevel, &rest);
 		if (nb < MAXMOVEOBJECT) goto error;
 	}
+
+	if (pTeams != NULL) BattleReadBombs(pTeams);
 
 	// not in the original: the same for a lift that is a Dream block
 	for (i = 0; i < MAXMOVEOBJECT && !HasFirstGame(); i++)
@@ -589,8 +603,8 @@ BOOL CDecor::CurrentRead(int gamer, int mission, int *pMission, BOOL *pbPrivate)
 	m_blupiActionOuf = pBuffer->blupiActionOuf;
 	m_blupiFifoNb = pBuffer->blupiFifoNb;
 	memcpy(m_blupiFifoPos, pBuffer->blupiFifoPos, sizeof(m_blupiFifoPos));
-	memcpy(m_blupiStartPos, pBuffer->blupiStartPos, sizeof(m_blupiStartPos));
-	memcpy(m_blupiStartDir, pBuffer->blupiStartDir, sizeof(m_blupiStartDir));
+	memcpy(m_blupiStartPos, pBuffer->blupiStartPos, sizeof(pBuffer->blupiStartPos));
+	memcpy(m_blupiStartDir, pBuffer->blupiStartDir, sizeof(pBuffer->blupiStartDir));
 	for (int i = 0; i < 2; i++) {
 		m_jauges[i].SetHide(pBuffer->jaugeHide[i]);
 		m_jauges[i].SetType(pBuffer->jaugeType[i]);

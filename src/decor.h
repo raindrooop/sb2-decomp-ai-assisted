@@ -120,6 +120,24 @@ typedef struct
 }
 DescFile;
 
+// Not in the original: a level for battles can have start places and personal bombs for the teams 5 to 8 too. They are at
+// the beginning of DescFile::reserve3, where the original has nothing. It doesn't look at them, and neither does an older
+// version: for these, such a bomb is one of the team that shares its place (team 1 for team 5, and so on).
+
+#define TEAMS_MAGIC		0x3853
+
+typedef struct
+{
+	short magic;			// TEAMS_MAGIC, or nothing of this is there
+	short bUse;				// in a level that comes from the host: do all players know this?
+	short starts;			// which teams have a place of their own: bit 4 is for team 5, bit 7 for team 8
+	short free;
+	POINT blupiPos[NBTEAM - MAXTEAM];
+	int blupiDir[NBTEAM - MAXTEAM];
+	BYTE bomb[MAXMOVEOBJECT / 8 + 1];	// a bit for each object: it is a bomb of the other team, 4 numbers higher
+}
+LevelTeams;
+
 typedef struct
 {
 	int lg;
@@ -484,6 +502,12 @@ public:
 	BOOL	CoopGetAllDoors();
 
 	// DecBattle.cpp (not in the original)
+	void	BattleReadTeams(const LevelTeams* pTeams);
+	void	BattleReadBombs(const LevelTeams* pTeams);
+	void	BattleWriteTeams(DescFile* pDesc, MoveObject* pObject);
+	void	SetBuildBattle(BOOL bBattle);
+	void	DeleteStart(POINT cel);
+	void	DrawStarts(POINT posDecor);
 	void	BattlePrepare(const int* pTeam);
 	void	BattleBombs(const int* pHome);
 	BOOL	BattleIsSolid(int left, int top, int right, int bottom);
@@ -739,8 +763,8 @@ protected:
 	int			m_blupiActionOuf;
 	int			m_blupiFifoNb;
 	POINT		m_blupiFifoPos[10];
-	POINT		m_blupiStartPos[4];
-	int			m_blupiStartDir[4];
+	POINT		m_blupiStartPos[NBTEAM];	// original: [4]. The next ones only count with m_startTeams
+	int			m_blupiStartDir[NBTEAM];
 	BOOL		m_bMulti;
 	int			m_team;
 	int			m_netPacketsSent;
@@ -778,6 +802,8 @@ protected:
 	BOOL		m_bSuperBlupi;		// megablupi
 	BOOL        m_bDrawSecret;  	// showsecret
 	BOOL        m_bBuildOfficialMissions; 	// xmission/xnjttjpo
+	BOOL		m_bBuildBattle;				// not in the original: the editor has a level for battles, with NBTEAM teams
+	int			m_startTeams;				// not in the original: which of the teams from MAXTEAM on have a start place, see LevelTeams
 	BOOL        m_bNetPacked;		// netpacked
 	BOOL        m_bNetMovePredict;  // ynosmooth
 	BOOL        m_bNetDebug;		// znetdebug
@@ -820,6 +846,7 @@ extern NetBlupi	g_netBlupi[MAXCOOP];
 extern BOOL		IsBombePerso(int type);
 extern BOOL		IsBombePersoOf(int type, int team);
 extern int		GetPersoChannel(int type);
+extern LevelTeams*	GetLevelTeams(DescFile* pDesc);
 extern BOOL		BattleGetStart(int player, POINT* pPos, int* pDir);
 
 POINT GetCel(int x, int y);

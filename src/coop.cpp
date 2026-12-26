@@ -59,9 +59,12 @@ typedef struct
 	BYTE	type;
 	BYTE	color;
 	BYTE	bFirstGame;
-	char	name[COOP_NAME + 1];
+	char	name[COOP_NAME + 1];	// the last byte is what his version knows: the older ones ignore it
 }
 MsgHello;
+
+#define HELLO_TEAMS		1			// LevelTeams
+#define HELLO_TOLD		2			// host: it has been told that he can't watch, see Enter
 
 typedef struct
 {
@@ -222,6 +225,7 @@ typedef struct
 {
 	BOOL		bPresent;
 	BOOL		bFirstGame;
+	int			know;				// host: HELLO_TEAMS
 	BOOL		bLevel;				// does he have to load the level that begins?
 	BOOL		bReady;
 	int			color;
@@ -510,6 +514,7 @@ BOOL CoopJoin(CLink* pLink, const char* pName, int color, BOOL bFirstGame, BOOL 
 	msg.color      = color;
 	msg.bFirstGame = bFirstGame != FALSE;
 	CopyText(msg.name, pName, COOP_NAME);
+	msg.name[COOP_NAME] = HELLO_TEAMS;
 	return pLink->Send(0, &msg, sizeof(msg), TRUE);
 }
 
@@ -878,6 +883,17 @@ BOOL CoopHasFirstGame()
 		if ( g_player[i].bPresent && !g_player[i].bFirstGame )  return FALSE;
 	}
 	return TRUE;
+}
+
+int CoopFindOld()
+{
+	int		i;
+
+	for ( i=1 ; i<MAXCOOP ; i++ )
+	{
+		if ( g_player[i].bPresent && !(g_player[i].know & HELLO_TEAMS) )  return i;
+	}
+	return -1;
 }
 
 BOOL CoopCanCheat()
@@ -1880,9 +1896,20 @@ void CoopEnter()
 
 static void Enter(int player)
 {
+	LevelTeams*	pTeams;
+
 	if ( !CoopIsRunning() || !g_player[player].bAway || g_player[player].bJoin || g_player[0].bAway )  return;
 	if ( g_game == GAME_FIRST && !g_player[player].bFirstGame )  return;
-	if ( g_pLevelData == NULL || !SendLevel(player) )  return;
+	if ( g_pLevelData == NULL )  return;
+	pTeams = GetLevelTeams((DescFile*)g_pLevelData);
+	if ( pTeams != NULL && pTeams->bUse && !(g_player[player].know & HELLO_TEAMS) )
+	{
+		// His version would have other bombs in it, and lose the connection.
+		if ( !(g_player[player].know & HELLO_TOLD) )  PushEvent(COOPEVENT_OLD, player);
+		g_player[player].know |= HELLO_TOLD;
+		return;
+	}
+	if ( !SendLevel(player) )  return;
 	g_player[player].bJoin  = TRUE;
 	g_player[player].bReady = FALSE;
 	g_player[player].bPush  = FALSE;
@@ -2129,6 +2156,8 @@ BOOL CoopCheckLevel(BYTE* pData, int size)
 		if ( pDesc->blupiDir[i] != DIR_LEFT )  pDesc->blupiDir[i] = DIR_RIGHT;
 	}
 
+	GetLevelTeams(pDesc);
+
 	// Another version has less in it, see CDecor::Read.
 	if ( pDesc->majRev != 1 || pDesc->minRev < 2 )  return FALSE;
 
@@ -2265,6 +2294,7 @@ static void ReceiveLobby(const BYTE* pData, int size)
 static void ReceiveHost(int peer, const BYTE* pData, int size)
 {
 	MsgHello	hello;
+	int			know;
 	MsgChat		chat;
 	MsgFinish	finish;
 	MsgOut		out;
@@ -2273,8 +2303,10 @@ static void ReceiveHost(int peer, const BYTE* pData, int size)
 	if ( pData[0] == COOPMSG_HELLO && size == sizeof(hello) && !g_player[peer].bPresent )
 	{
 		memcpy(&hello, pData, sizeof(hello));
+		know = hello.name[COOP_NAME];
 		hello.name[COOP_NAME] = 0;
 		AddPlayer(peer, hello.name, hello.color, hello.bFirstGame != 0);
+		g_player[peer].know = know;
 		g_timeHello[peer] = 0;
 		CheckGame();
 		PushEvent(COOPEVENT_JOIN, peer);

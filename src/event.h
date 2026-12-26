@@ -185,6 +185,8 @@ protected:
 	void	UpdateCheats();
 	void	DrawCheats();
 	int		GetNbMissions();
+	int		GetMenuBlupi();
+	void	SetMenuBlupi(int index);
 	void	DrawGame(int channel, const char* pFilename, int x, int text, const BYTE* doors);
 	const char*	GetMovieFolder();
 	BOOL	LoadState(BOOL save);

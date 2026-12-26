@@ -256,6 +256,10 @@ It can also play the levels of the first game, *Speedy Blupi* (*Speedy Eggbert*)
 - With the `xmission` cheat you can edit the levels of either game. This no longer writes over the game's own files:
   changed levels are copies in `data` (`world021-1.blp` is level 21 of the first game, `world021-2.blp` that of the
   second). When you clear one, the original level is back.
+- `xmission` also reaches the levels for battles: 201 to 212 in the second game, 101 to 110 in the first one
+  (`world201-2.blp`, `world101-1.blp`). There, the Blupi button also has red, purple, pink and white, the start points of
+  teams 5 to 8. Click again on the same place to turn them around, and use the eraser or the right mouse button to take
+  them away. Each click on a bomb with a color changes it to the next of the 8 colors.
 - The menus can look like those of either game, whichever you play. The button with a 1 or a 2 on the player screen
   changes it, and `data\settings.def` keeps the choice. The first game's menus come from its own pictures; only the
   buttons that it didn't have are those of the second game.
@@ -383,6 +387,9 @@ left wins. The rest is the same as in co-op, because DirectPlay is no longer a p
 - There are 8 teams, with the colors of co-op. The levels only have places for 4 of them. Teams 5 to 8 take the places
   that are free, and if there are none, two teams begin next to each other. The bombs there have both colors, and do
   nothing to either of them.
+- In the level editor, you can give teams 5 to 8 start points and bombs of their own (see `xmission` in
+  [This branch](#this-branch)). Only the host needs the changed level. The original levels stay as they are.
+  If somebody has version 1.21 or older, teams 5 to 8 begin as described above, so that the level is the same for all.
 - All that is taken is gone for the others, also vehicles. There are no names and arrows in the level: you have to find
   the others yourself. A chat bubble shows where somebody is, but not while they are invisible.
 - A player who has lost can watch the others until the battle is over, in the same way as in co-op, or go back to the

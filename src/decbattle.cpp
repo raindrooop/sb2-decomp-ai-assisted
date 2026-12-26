@@ -17,6 +17,9 @@
 // this place are theirs then, or those of both teams. A bomb of two teams (TYPE_BOMBEDUO1...) has two colors. Who
 // takes it puts it down as a bomb of his own team.
 //
+// A level that has been changed with the editor can also have a start place and bombs for each of the teams 5 to 8
+// (LevelTeams). A team with a place of its own lives there and shares nothing. The levels of the games have none.
+//
 // Players who live at the same place begin next to each other: BattleFind looks for the nearest place where one can
 // stand, that is not dangerous, and that has a way to the start place and back.
 //
@@ -67,11 +70,124 @@ void CDecor::BattleDrawBomb(int rank, POINT pos)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+// The start places and bombs of the teams 5 to 8 in a level
+
+// Returns NULL if the level has none. All places in it are good after that.
+
+LevelTeams* GetLevelTeams(DescFile* pDesc)
+{
+	LevelTeams*	pTeams = (LevelTeams*)pDesc->reserve3;
+	int			i;
+
+	static_assert(sizeof(LevelTeams) <= sizeof(pDesc->reserve3), "LevelTeams");
+	if ( pTeams->magic != TEAMS_MAGIC )  return NULL;
+	pTeams->starts &= (1<<NBTEAM)-(1<<MAXTEAM);
+	for ( i=0 ; i<NBTEAM-MAXTEAM ; i++ )
+	{
+		pTeams->blupiPos[i].x = min(max(pTeams->blupiPos[i].x, 0), MAXCELX*DIMOBJX-1);
+		pTeams->blupiPos[i].y = min(max(pTeams->blupiPos[i].y, 0), MAXCELY*DIMOBJY-1);
+		if ( pTeams->blupiDir[i] != DIR_LEFT )  pTeams->blupiDir[i] = DIR_RIGHT;
+	}
+	return pTeams;
+}
+
+void CDecor::BattleReadTeams(const LevelTeams* pTeams)
+{
+	int		i;
+
+	m_startTeams = pTeams->starts;
+	for ( i=MAXTEAM ; i<NBTEAM ; i++ )
+	{
+		if ( !(m_startTeams & 1<<i) )  continue;
+		m_blupiStartPos[i] = pTeams->blupiPos[i-MAXTEAM];
+		m_blupiStartDir[i] = pTeams->blupiDir[i-MAXTEAM];
+	}
+}
+
+void CDecor::BattleReadBombs(const LevelTeams* pTeams)
+{
+	int		i;
+
+	for ( i=0 ; i<MAXMOVEOBJECT ; i++ )
+	{
+		if ( !(pTeams->bomb[i/8] & 1<<i%8) )  continue;
+		if ( m_moveObject[i].type < TYPE_BOMBEPERSO1 || m_moveObject[i].type >= TYPE_BOMBEPERSO1+MAXTEAM )  continue;
+		m_moveObject[i].type += MAXTEAM;
+		m_moveObject[i].channel = GetPersoChannel(m_moveObject[i].type);
+	}
+}
+
+// pObject: the objects as they will be in the file. Without anything new in it, the file is like that of the original.
+
+void CDecor::BattleWriteTeams(DescFile* pDesc, MoveObject* pObject)
+{
+	LevelTeams*	pTeams = (LevelTeams*)pDesc->reserve3;
+	int			i;
+
+	if ( m_startTeams != 0 )
+	{
+		pTeams->magic  = TEAMS_MAGIC;
+		pTeams->starts = m_startTeams;
+	}
+	for ( i=MAXTEAM ; i<NBTEAM ; i++ )
+	{
+		if ( !(m_startTeams & 1<<i) )  continue;
+		pTeams->blupiPos[i-MAXTEAM] = m_blupiStartPos[i];
+		pTeams->blupiDir[i-MAXTEAM] = m_blupiStartDir[i];
+	}
+	for ( i=0 ; i<MAXMOVEOBJECT ; i++ )
+	{
+		if ( pObject[i].type < TYPE_BOMBEPERSO1+MAXTEAM || pObject[i].type > TYPE_BOMBEPERSO8 )  continue;
+		pTeams->magic = TEAMS_MAGIC;
+		pTeams->bomb[i/8] |= 1<<i%8;
+		pObject[i].type -= MAXTEAM;
+		pObject[i].channel = GetPersoChannel(pObject[i].type);
+	}
+}
+
+void CDecor::SetBuildBattle(BOOL bBattle)
+{
+	m_bBuildBattle = bBattle;
+}
+
+// The editor empties this cell. The first MAXTEAM start places are always somewhere, the others don't have to be.
+
+void CDecor::DeleteStart(POINT cel)
+{
+	int		i;
+
+	for ( i=MAXTEAM ; i<NBTEAM ; i++ )
+	{
+		if ( m_blupiStartPos[i].x/DIMOBJX == cel.x && m_blupiStartPos[i].y/DIMOBJY == cel.y )  m_startTeams &= ~(1<<i);
+	}
+}
+
+// In the editor. If one of the first MAXTEAM is at the same place, the number is above that of this one.
+
+void CDecor::DrawStarts(POINT posDecor)
+{
+	POINT	pos;
+	int		i, j, up;
+
+	for ( i=NBTEAM-1 ; i>=MAXTEAM ; i-- )
+	{
+		if ( !(m_startTeams & 1<<i) )  continue;
+		for ( j=0, up=0 ; j<MAXTEAM ; j++ )
+		{
+			if ( m_blupiStartPos[j].x == m_blupiStartPos[i].x && m_blupiStartPos[j].y == m_blupiStartPos[i].y )  up = 16;
+		}
+		pos = m_blupiStartPos[i]-posDecor;
+		m_pPixmap->QuickIcon(GetBlupiChannel(i), (m_blupiStartDir[i] == DIR_RIGHT) ? 0 : 4, pos);
+		m_pPixmap->QuickIcon(CHCOLOR, ICON_COLORMARK+i, POINT(pos.x+10+(i-MAXTEAM)*8-12, pos.y-20-up));
+	}
+}
+
+/////////////////////////////////////////////////////////////////////////////
 // The places of the teams
 
-// pHome: the place where each team lives, or -1 if nobody is in it.
+// pHome: the place where each team lives, or -1 if nobody is in it. starts: see m_startTeams.
 
-static void FindHomes(const int* pTeam, int* pHome)
+static void FindHomes(const int* pTeam, int starts, int* pHome)
 {
 	BOOL	bTeam[NBTEAM] = { FALSE };
 	int		nb[MAXTEAM] = { 0 };
@@ -84,6 +200,11 @@ static void FindHomes(const int* pTeam, int* pHome)
 	for ( i=0 ; i<NBTEAM ; i++ )
 	{
 		pHome[i] = -1;
+		if ( bTeam[i] && (starts & 1<<i) )
+		{
+			pHome[i] = i;
+			continue;
+		}
 		if ( !bTeam[i] || nb[i%MAXTEAM] != 0 )  continue;
 		pHome[i] = i%MAXTEAM;
 		nb[i%MAXTEAM] ++;
@@ -424,16 +545,17 @@ BOOL CDecor::BattleFind(POINT start, int bomb, int gap, POINT* pPos)
 
 void CDecor::BattlePrepare(const int* pTeam)
 {
-	int		home[NBTEAM], bomb[MAXTEAM], nb[MAXTEAM] = { 0 };
+	int		home[NBTEAM], bomb[NBTEAM], nb[NBTEAM] = { 0 };
 	int		i, j, place;
 	BOOL	bAlone = TRUE;
 
-	FindHomes(pTeam, home);
+	FindHomes(pTeam, m_startTeams, home);
 	BattleBombs(home);
-	for ( i=0 ; i<MAXTEAM ; i++ )  bomb[i] = -1;
+	for ( i=0 ; i<NBTEAM ; i++ )  bomb[i] = -1;
 	for ( i=0 ; i<NBTEAM ; i++ )
 	{
 		if ( home[i] == -1 )  continue;
+		if ( home[i] >= MAXTEAM )  bAlone = FALSE;	// the level is not one of the original: nobody begins inside another one
 		bomb[home[i]] = (bomb[home[i]] == -1) ? TYPE_BOMBEPERSO1+i : TYPE_BOMBEDUO1+home[i];
 	}
 

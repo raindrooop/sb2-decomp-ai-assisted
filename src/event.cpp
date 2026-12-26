@@ -3145,10 +3145,37 @@ void CEvent::AdaptView()
 	MouseSprite(m_oldMousePos);
 }
 
+// Not in the original: in a level for battles, the menu with the start places also has the other colors, next to the
+// first ones. The items keep the numbers that CDecor::PlaceDecor10 knows: these are the last ones.
+
+static int	g_iconStart[] = { 12, 11, MENU_COLOR + ICON_COLORHEAD, MENU_COLOR + ICON_COLORHEAD + 1, MENU_COLOR + ICON_COLORHEAD + 2,
+	MENU_COLOR + ICON_COLORHEAD + 3, MENU_COLOR + ICON_COLORHEAD + 4, MENU_COLOR + ICON_COLORHEAD + 5, MENU_COLOR + ICON_COLORHEAD + 6,
+	MENU_COLOR + ICON_COLORHEAD + 7, 63, 62, 64 };
+static int	g_tipStart[] = { 12, 1008, 1055, 1056, 1057, 1058, TX_DESIGNBLUPI5, TX_DESIGNBLUPI6, TX_DESIGNBLUPI7, TX_DESIGNBLUPI8, 1035, 1034, 1036 };
+static BOOL	g_bMenuStart = FALSE;
+static int	g_nbMenuStart = 0;
+
+int CEvent::GetMenuBlupi()
+{
+	int menu = GetMenu(WM_DECOR11);
+
+	if (!g_bMenuStart || menu <= MAXTEAM) return menu;
+	return (menu <= NBTEAM) ? menu - MAXTEAM - 1 + DESIGN_BLUPI5 : menu - (NBTEAM - MAXTEAM);
+}
+
+void CEvent::SetMenuBlupi(int index)
+{
+	if (g_bMenuStart && index >= DESIGN_BLUPI5) index += MAXTEAM + 1 - DESIGN_BLUPI5;
+	else if (g_bMenuStart && index > MAXTEAM) index += NBTEAM - MAXTEAM;
+	else if (index >= g_nbMenuStart) index = 1; // the last level had more items
+	SetMenu(WM_DECOR11, index);
+}
+
 BOOL CEvent::CreateButtons()
 {
 	int		message;
 	int*	iconMenu;
+	int*	toolTips;
 	int		nbMenu;
 	POINT	pos;
 	BOOL	bMinimizeRedraw = FALSE;
@@ -3164,6 +3191,17 @@ BOOL CEvent::CreateButtons()
 			bMinimizeRedraw, message);
 
 		iconMenu = table[m_index].buttons[i].iconMenu;
+		toolTips = table[m_index].buttons[i].toolTips;
+		if (m_phase == WM_PHASE_BUILD && message == WM_DECOR11) // not in the original
+		{
+			g_bMenuStart = m_bBuildOfficialMissions && IsBattleWorld(GetWorld());
+			m_pDecor->SetBuildBattle(g_bMenuStart);
+			if (g_bMenuStart)
+			{
+				iconMenu = g_iconStart;
+				toolTips = g_tipStart;
+			}
+		}
 		nbMenu = iconMenu[0];
 		if (!m_bBuildOfficialMissions && m_phase == WM_PHASE_BUILD && message == WM_DECOR11)
 		{
@@ -3174,8 +3212,10 @@ BOOL CEvent::CreateButtons()
 			nbMenu--;  // not in the original: the Dream blocks and this lava need the pictures of the first game
 		}
 
-		m_buttons[i].SetIconMenu(&table[m_index].buttons[i].iconMenu[1], nbMenu);
-		m_buttons[i].SetToolTips(&table[m_index].buttons[i].toolTips[1], table[m_index].buttons[i].toolTips[0]);
+		if (message == WM_DECOR11) g_nbMenuStart = nbMenu;
+
+		m_buttons[i].SetIconMenu(&iconMenu[1], nbMenu); // original: always from the table
+		m_buttons[i].SetToolTips(&toolTips[1], toolTips[0]);
 	}
 	return TRUE;
 }
@@ -5243,6 +5283,7 @@ BOOL CEvent::TreatEventBase(UINT message, WPARAM wParam, LPARAM lParam)
 		if (m_bPrivate)
 		{
 			m_private = min(m_private, GetNbMissions());
+			if (m_private == 100 && m_bBuildOfficialMissions && GetGame() == GAME_FIRST) m_private--;
 			return ChangePhase(WM_PHASE_INFO);
 		}
 		m_mission = 1;
@@ -5293,6 +5334,7 @@ BOOL CEvent::TreatEventBase(UINT message, WPARAM wParam, LPARAM lParam)
 		{
 			m_private -= i;
 			if (m_private < 1) m_private = 1;
+			if (m_private == 100 && m_bBuildOfficialMissions && GetGame() == GAME_FIRST) m_private--; // see GetNbMissions
 
 			return ChangePhase(WM_PHASE_INFO);
 		}
@@ -5325,6 +5367,7 @@ BOOL CEvent::TreatEventBase(UINT message, WPARAM wParam, LPARAM lParam)
 			{
 				m_private += i;
 				if (m_private > nbMax) m_private = nbMax;
+				if (m_private == 100 && m_bBuildOfficialMissions && GetGame() == GAME_FIRST) m_private++; // see GetNbMissions
 			}
 			else
 			{
@@ -5536,7 +5579,7 @@ BOOL CEvent::TreatEventBase(UINT message, WPARAM wParam, LPARAM lParam)
 		SetState(WM_DECOR10, 0);
 		SetState(WM_DECOR11, 1);
 
-		i = GetMenu(WM_DECOR11);
+		i = GetMenuBlupi(); // original: GetMenu(WM_DECOR11)
 		m_pDecor->SetIconLiftAndStuff(11, i);
 		m_menuIndex = 10;
 		m_menuDecor[10] = i; 
@@ -6299,7 +6342,7 @@ BOOL CEvent::ChangePhase(UINT phase)
 		SetMenu(WM_DECOR8, m_menuDecor[7]);
 		SetMenu(WM_DECOR9, m_menuDecor[8]);
 		SetMenu(WM_DECOR10, m_menuDecor[9]);
-		SetMenu(WM_DECOR11, m_menuDecor[10]);
+		SetMenuBlupi(m_menuDecor[10]); // original: SetMenu(WM_DECOR11...
 		m_pDecor->SetIconLiftAndStuff(m_menuIndex + 1, GetMenu(m_menuIndex + WM_DECOR1));
 	}
 	if (m_phase == WM_PHASE_PLAY || m_phase == WM_PHASE_PLAYTEST || m_phase == WM_PHASE_BUILD)
@@ -6827,7 +6870,7 @@ BOOL CEvent::BuildDown(POINT pos, int fwKeys, BOOL bMix)
 		}
 		if (GetState(WM_DECOR11) == 1) {
 			cel = m_pDecor->ScreenPosToCelPos(pos);
-			m_pDecor->PlaceDecor10(cel, GetMenu(WM_DECOR11), fwKeys, bMix);
+			m_pDecor->PlaceDecor10(cel, GetMenuBlupi(), fwKeys, bMix);
 		}
 	}
 	return TRUE;
@@ -7236,7 +7279,7 @@ void CEvent::ChooseGame(int game)
 int CEvent::GetNbMissions()
 {
 	if (!m_bBuildOfficialMissions) return 20;
-	return (GetGame() == GAME_FIRST) ? 99 : 320;
+	return (GetGame() == GAME_FIRST) ? 100 + NBBATTLE_FIRST : 320; // 101..110 are its battles, and there is no 100
 }
 
 // Not in the original: the CD of the first game can have its own movies.

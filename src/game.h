@@ -46,6 +46,7 @@ extern BOOL		IsFile(const char* pFilename);
 extern int		GetWorldGame(int world);
 extern void		GetWorldPath(char* pFilename, int world);
 extern void		GetWorldCopyPath(char* pFilename, int world);
+extern BOOL		IsBattleWorld(int world);
 extern void		GetProgressPath(char* pFilename, int gamer);
 
 #endif

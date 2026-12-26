@@ -7,6 +7,10 @@
 #include "pixmap.h"
 #include "sound.h"
 
+// Not in the original: from this number on, an icon of a menu is one of CHCOLOR (colors.h).
+
+#define MENU_COLOR		1000
+
 class CButton
 {
 public:
@@ -21,6 +25,7 @@ public:
 	void	Redraw();
 
 	void	SetPos(POINT pos);
+	void	DrawMenuIcon(int icon, POINT pos);	// not in the original
 
 	int		GetState();
 	void	SetState(int state);

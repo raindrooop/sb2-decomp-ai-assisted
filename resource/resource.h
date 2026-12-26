@@ -364,6 +364,12 @@
 #define TX_COOPGOES                     587
 #define TX_COOPATDOOR                   588
 #define TX_COOPCHEST                    594
+#define TX_BATTLEOLDWATCH               825
+#define TX_BATTLEOLDPLAYER              824
+#define TX_DESIGNBLUPI8                 823
+#define TX_DESIGNBLUPI7                 822
+#define TX_DESIGNBLUPI6                 821
+#define TX_DESIGNBLUPI5                 820
 #define TX_COOPWAITGOAL                 801
 #define TX_GIFTHOSTOVER                 819
 #define TX_GIFTHOST                     818

@@ -49,6 +49,7 @@ void CDecor::DeleteCel(POINT cel)
 	AdaptBorder(cel);
 	m_bigDecor[cel.x][cel.y].icon = -1;
 	MoveObjectDelete(cel);
+	DeleteStart(cel); // not in the original
 }
 
 void CDecor::PlaceDecor(short *pCel, int *pTable, int *pLastIndex, int fwKeys, BOOL bMix, BOOL bRand)
@@ -932,12 +933,13 @@ void CDecor::PlaceDecor7(POINT cel, int index, int fwKeys, BOOL bMix)
 		int type;
 		// original: 0x407f40, searches at the object position and steps to the next colour
 		mobId = MoveObjectSearch(POINT(cel.x * DIMOBJX + 2, cel.y * DIMOBJY + 6), -1);
-		if (mobId != -1 && bMix)
+		if (mobId != -1 && bMix && (!m_bBuildBattle || IsBombePerso(m_moveObject[mobId].type))) // original: any object
 		{
 			type = m_moveObject[mobId].type + 1;
-			if (type > TYPE_BOMBEPERSO4) type = TYPE_BOMBEPERSO1;
+			if (type > (m_bBuildBattle ? TYPE_BOMBEPERSO8 : TYPE_BOMBEPERSO4)) type = TYPE_BOMBEPERSO1; // original: always TYPE_BOMBEPERSO4
 			m_lastDecorIndexes[60] = type - TYPE_BOMBEPERSO1;
 		}
+		if (m_lastDecorIndexes[60] >= MAXTEAM && !m_bBuildBattle) m_lastDecorIndexes[60] = 0; // not in the original
 		type = m_lastDecorIndexes[60] + TYPE_BOMBEPERSO1;
 		MoveObjectDelete(cel);
 		mobId = MoveObjectFree();
@@ -967,6 +969,12 @@ void CDecor::PlaceDecor7(POINT cel, int index, int fwKeys, BOOL bMix)
 			break;
 		case TYPE_BOMBEPERSO4:
 			pMob->channel = CHBLUPI3;
+			break;
+		case TYPE_BOMBEPERSO4 + 1: // not in the original
+		case TYPE_BOMBEPERSO4 + 2:
+		case TYPE_BOMBEPERSO4 + 3:
+		case TYPE_BOMBEPERSO8:
+			pMob->channel = GetPersoChannel(type);
 			break;
 		}
 		pMob->icon = 0x101;
@@ -1296,18 +1304,19 @@ void CDecor::PlaceDecor10(POINT cel, int index, int fwKeys, BOOL bMix)
 	}
 
 	// Yellow, orange, blue and green Blupi (start positions)
-	if (index >= 1 && index <= 4)
+	// not in the original: from DESIGN_BLUPI5 on, the other colors. Without a place in the level, they begin next to these.
+	if ((index >= 1 && index <= 4) || (index >= DESIGN_BLUPI5 && index < DESIGN_BLUPI5 + NBTEAM - MAXTEAM && m_bBuildBattle))
 	{
 		int team;
 		POINT pos;
 
 		if (!bMix) return;
 
-		team = index - 1;
+		team = (index >= DESIGN_BLUPI5) ? index - DESIGN_BLUPI5 + MAXTEAM : index - 1;
 		if ((fwKeys & MK_CONTROL) || !m_bBuildOfficialMissions) team = 0;
 
 		pos = POINT(cel.x * DIMOBJX + 2, cel.y * DIMOBJY + 6);
-		if (pos.x == m_blupiStartPos[team].x && pos.y == m_blupiStartPos[team].y)
+		if (pos.x == m_blupiStartPos[team].x && pos.y == m_blupiStartPos[team].y && (team < MAXTEAM || m_startTeams & 1 << team))
 		{
 			// same cel again: turn Blupi around
 			if (m_blupiStartDir[team] == DIR_LEFT) m_blupiStartDir[team] = DIR_RIGHT;
@@ -1316,6 +1325,11 @@ void CDecor::PlaceDecor10(POINT cel, int index, int fwKeys, BOOL bMix)
 		else
 		{
 			m_blupiStartPos[team] = pos;
+			if (team >= MAXTEAM && !(m_startTeams & 1 << team))
+			{
+				m_blupiStartDir[team] = DIR_RIGHT;
+				m_startTeams |= 1 << team;
+			}
 		}
 
 		if ((fwKeys & MK_CONTROL) || !m_bBuildOfficialMissions)
@@ -1325,6 +1339,7 @@ void CDecor::PlaceDecor10(POINT cel, int index, int fwKeys, BOOL bMix)
 				m_blupiStartPos[i] = m_blupiStartPos[0];
 				m_blupiStartDir[i] = m_blupiStartDir[0];
 			}
+			m_startTeams = 0; // not in the original: all begin there
 		}
 	}
 

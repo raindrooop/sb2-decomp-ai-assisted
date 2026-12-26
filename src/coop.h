@@ -86,6 +86,7 @@ enum // CoopGetEvent
 	COOPEVENT_STATE,		// this is what he gets for it: take it (CoopTakeState), then call CoopEntered
 	COOPEVENT_PREVIEW,		// the level is there that the host has chosen in the lobby: CoopGetPreview
 	COOPEVENT_REVIVE,		// a cheat of this player: who is out comes back (CoopComeBack)
+	COOPEVENT_OLD,			// host: player wants to watch the battle, but his version doesn't know its start places
 	COOPEVENT_LOST			// the connection has ended: value = a LINKEND
 };
 
@@ -218,6 +219,7 @@ extern int		CoopGetDoorNeed();		// how many players must be at a door until all 
 extern int		CoopGetDoorChoice();	// what the host has chosen: 1..MAXCOOP, MAXCOOP = all of them
 extern void		CoopSetDoorChoice(int nb);
 extern BOOL		CoopHasFirstGame();		// do all players have it?
+extern int		CoopFindOld();			// host: somebody whose version doesn't know the start places of the teams 5 to 8 (LevelTeams), or -1
 extern int		CoopGetNbBattle(int game);	// how many levels for battles does this game have?
 extern BOOL		CoopCanCheat();
 extern int		CoopGetLives();			// how many each player has at the beginning, 0: they are not counted
