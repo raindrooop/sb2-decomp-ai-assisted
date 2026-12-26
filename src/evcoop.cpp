@@ -647,6 +647,7 @@ BOOL CEvent::CoopCreate()
 	CoopSetOption(COOPOPTION_CHEAT, GetSetting(SET_COOPCHEAT) == 1);
 	CoopSetOption(COOPOPTION_GOAL, GetSetting(SET_COOPGOAL) == 1);
 	CoopSetOption(COOPOPTION_ONCE, TRUE);
+	CoopSetOption(COOPOPTION_IDLE, TRUE);
 	CoopSetDoorChoice(max(GetSetting(SET_COOPDOORS), 1));
 	CoopSetLives(min(max(GetSetting(SET_COOPLIVES), 0), COOP_MAXLIVES));
 	g_bNewGame = TRUE;
@@ -1234,6 +1235,11 @@ void CEvent::CoopDrawLobby()
 		ping = CoopGetPing(i);
 		if (i == 0) LoadString(TX_COOPHOST, text, 100);
 		if (ping >= 0) sprintf(text + strlen(text), "%s%d ms", (i == 0) ? "  " : "", ping);
+		if (CoopIsIdle(i))
+		{
+			LoadString(TX_LOBBYIDLE, res, 100);
+			sprintf(text + strlen(text), "%s%s", (text[0] != 0) ? "  " : "", res);
+		}
 		pos.y += 16;
 		DrawText(m_pPixmap, pos, text, FONTLITTLE);
 	}
@@ -1261,7 +1267,7 @@ void CEvent::CoopDrawLobby()
 
 static const int g_keyText[] =
 {
-	TX_COOPKEY_MOVE, TX_COOPKEY_JUMP, TX_COOPKEY_FIRE, TX_COOPKEY_CHAT, TX_COOPKEY_EMOTE, TX_COOPKEY_WARP, TX_COOPKEY_MENU, TX_COOPKEY_HELP,
+	TX_COOPKEY_MOVE, TX_COOPKEY_JUMP, TX_COOPKEY_FIRE, TX_COOPKEY_CHAT, TX_COOPKEY_EMOTE, TX_COOPKEY_WARP, TX_COOPKEY_IDLE, TX_COOPKEY_MENU, TX_COOPKEY_HELP,
 	TX_COOPKEY_PAUSE, TX_COOPKEY_SPEED, TX_COOPKEY_ZOOM, TX_COOPKEY_VIEW, TX_COOPKEY_FULL
 };
 
@@ -1282,6 +1288,7 @@ void CEvent::CoopDrawKeys()
 	for (i = 0; i < (int)(sizeof(g_keyText) / sizeof(g_keyText[0])); i++)
 	{
 		if (g_keyText[i] == TX_COOPKEY_WARP && !CoopGetOption(COOPOPTION_WARP)) continue;
+		if (g_keyText[i] == TX_COOPKEY_IDLE && !CoopGetOption(COOPOPTION_IDLE)) continue;
 		LoadString(g_keyText[i], text, 100);
 		pWhat = strchr(text, '|');
 		if (pWhat == NULL) continue;
@@ -1300,6 +1307,36 @@ void CEvent::CoopDrawKeys()
 		pos.x += GetTextWidth(text, FONTLITTLE) + 14;
 		if (g_keyText[i] == (CoopGetOption(COOPOPTION_WARP) ? TX_COOPKEY_MENU : TX_COOPKEY_HELP)) pos = POINT(48, pos.y + DIMLITTLEY);
 	}
+}
+
+// Being idle: there is a key for it, and a button in the menu of the level. See CDecor::IdleAsk.
+
+static BOOL	g_bIdleMenu;	// what the button shows
+
+BOOL CEvent::IdleKey(WPARAM wParam, LPARAM lParam)
+{
+	if (wParam != 'I' || m_phase != WM_PHASE_PLAY || !CoopIsTogether()) return FALSE;
+	if (m_posCheat != 0 && IsCheatKey('I')) return FALSE; // it goes on with the word of a cheat
+	m_posCheat = 0;
+	if (!(lParam & 0x40000000)) m_pDecor->IdleAsk();
+	return TRUE;
+}
+
+void CEvent::IdleMenu()
+{
+	int		icon;
+
+	g_bIdleMenu = CoopIsIdle(CoopGetSelf());
+	icon = g_bIdleMenu ? IC_BT_BLUPI : IC_BT_IDLE;
+	SetIconMenu(WM_BUTTON1, &icon, 1);
+	SetTip(WM_BUTTON1, g_bIdleMenu ? TX_BUTTON_IDLEBACK : TX_BUTTON_IDLE);
+	SetHide(WM_BUTTON1, !CoopIsTogether() || (CoopIsWatching() && !g_bIdleMenu));
+}
+
+void CEvent::IdleButton()
+{
+	if (CoopIsIdle(CoopGetSelf()) == g_bIdleMenu) m_pDecor->IdleAsk();
+	ChangePhase(WM_PHASE_PLAY);
 }
 
 void CEvent::CoopSendChat()
@@ -2309,6 +2346,11 @@ void CEvent::TreatCoop(CoopEvent* pEvent)
 			return;
 		}
 		if (pEvent->player == CoopGetSelf() || pEvent->value == COOPOUT_WON) break; // see COOPEVENT_END for the winner
+		if (pEvent->value == COOPOUT_IDLE)
+		{
+			if (CoopIsPlaying()) m_pDecor->CoopTell(TX_IDLE, CoopGetName(pEvent->player));
+			return;
+		}
 		id = !CoopIsBattle() ? TX_COOPNOLIFE : (pEvent->value == COOPOUT_LEFT) ? 257 : 258;
 		LoadString(id, res, 100);
 		sprintf(text, res, CoopGetName(pEvent->player));
@@ -2357,6 +2399,7 @@ void CEvent::TreatCoop(CoopEvent* pEvent)
 		g_oldPlayer = -1;
 		if (m_phase == WM_PHASE_PLAY)
 		{
+			if (CoopIsIdle(CoopGetSelf())) m_pDecor->IdleBegin(FALSE);
 			CoopReady();
 			CopySave();
 		}
@@ -2371,6 +2414,14 @@ void CEvent::TreatCoop(CoopEvent* pEvent)
 		if (!CoopIsPlaying()) return;
 		m_pDecor->CoopTell(TX_REVIVED, CoopGetName(pEvent->player));
 		m_pDecor->JoinAgain();
+		return;
+
+	case COOPEVENT_BACK:
+		if (CoopIsPlaying() && pEvent->player != CoopGetSelf()) m_pDecor->CoopTell(TX_IDLEBACK, CoopGetName(pEvent->player));
+		return;
+
+	case COOPEVENT_WAKE:
+		m_pDecor->IdleWake();
 		return;
 
 	case COOPEVENT_OLD:

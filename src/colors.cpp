@@ -876,6 +876,30 @@ static const char* table_bring[DIMSYMBOL] =
 	"##................##",
 };
 
+static const char* table_idle[DIMSYMBOL] =
+{
+	"....................",
+	"...........########.",
+	"...........#oooooo#.",
+	"...........####oo##.",
+	"..............#oo#..",
+	".............#oo#...",
+	"............#oo#....",
+	"...........##oo####.",
+	"...######..#oooooo#.",
+	"...#oooo#..########.",
+	"...###oo#...........",
+	".....#o#............",
+	"....#o#.............",
+	"...#oo####..........",
+	"...#ooooo#..........",
+	"...#######..........",
+	"....................",
+	"....................",
+	"....................",
+	"....................",
+};
+
 // Draws icons of the picture again, with another size: all of them in the same place.
 
 typedef struct
@@ -931,6 +955,7 @@ CSurface* DrawOwnIcons(CSurface* pButton)
 		{ IC_BT_LUNGS,		table_lungs,	0x000000 },
 		{ IC_BT_REVIVE,		table_revive,	0x000000 },
 		{ IC_BT_BRING,		table_bring,	0x000000 },
+		{ IC_BT_IDLE,		table_idle,		0x000000 },
 	};
 	static const SizedIcon sized[] =
 	{

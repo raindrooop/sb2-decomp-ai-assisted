@@ -131,6 +131,7 @@ extern void	ShareBring(POINT pos, POINT valid);
 extern void	ShareGiven(int given);
 extern void	ShareGift(int cheat);
 extern BOOL	ShareIsLeaving();					// has somebody reached the goal, or does the group go through a door?
+extern void	ShareStay();						// it goes on, because they are not there any more
 extern void	ShareEnter(int player, BOOL bBack = FALSE);	// this player comes into the level, or he is back with new lives
 extern BYTE	ShareGetCrate(short* pOffset);		// the crates that this player moves
 

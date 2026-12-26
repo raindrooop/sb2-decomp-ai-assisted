@@ -903,6 +903,11 @@ BOOL ShareIsLeaving()
 	return g_leave != -1 || g_winner != -1;
 }
 
+void ShareStay()
+{
+	g_leave = g_winner = g_watchTime = -1;
+}
+
 void ShareAllDoors(BOOL bOpen)
 {
 	if (ShareIsOn() && CoopIsHub()) Act(SHARE_ALLDOORS, 0, 0, 0, 0, bOpen != FALSE);

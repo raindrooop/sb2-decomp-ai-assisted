@@ -48,6 +48,7 @@ enum
 	COOPMSG_PREVIEW,		// host: the level that is chosen in the lobby, if the others don't have it
 	COOPMSG_REVIVE,			// player: all who are out may come back. The host tells it to everybody
 	COOPMSG_BACK,			// player: he is not out any more. The host tells it to everybody
+	COOPMSG_WAKE,			// host: this player can't be idle any longer
 	COOPMSG_MOVE = 40,		// player: his Blupi (fast)
 	COOPMSG_MOVES			// host: the Blupis of all the others (fast)
 };
@@ -105,13 +106,15 @@ typedef struct
 		BYTE	bFirstGame;
 		BYTE	team;			// the next two are for the battles
 		BYTE	bTick;
-		BYTE	bOut;
+		BYTE	bOut;			// and LOBBY_IDLE
 		BYTE	bAway;
 		char	name[COOP_NAME + 1];
 	}
 	player[MAXCOOP];
 }
 MsgLobby;
+
+#define LOBBY_IDLE		2
 
 typedef struct
 {
@@ -233,6 +236,7 @@ typedef struct
 	BOOL		bTick;				// is he ready for the battle?
 	BOOL		bOut;				// his Blupi isn't in the level any more
 	BOOL		bAway;				// he is in the lobby, and not in the level
+	BOOL		bIdle;				// he doesn't want to play at the moment: in a level, he is out then
 	BOOL		bJoin;				// host: he comes in, but doesn't have the state of the level yet
 	BOOL		bPush;				// host: a game that stands still has made a step for him
 	BOOL		bRevive;			// host: he may come back
@@ -334,7 +338,7 @@ static void CopyText(char* pDst, const char* pSrc, int max)
 static BOOL IsNeeded(int event)
 {
 	return event == COOPEVENT_LEVEL || event == COOPEVENT_NEXT || event == COOPEVENT_END || event == COOPEVENT_LOST ||
-		   event == COOPEVENT_STATE || event == COOPEVENT_REVIVE;
+		   event == COOPEVENT_STATE || event == COOPEVENT_REVIVE || event == COOPEVENT_WAKE;
 }
 
 static void PushEvent(int event, int player = 0, int value = 0, const char* pText = "", int number = 0)
@@ -448,7 +452,7 @@ static void SendLobbyNow()
 		msg.player[i].bFirstGame = g_player[i].bFirstGame != FALSE;
 		msg.player[i].team       = g_player[i].team;
 		msg.player[i].bTick      = g_player[i].bTick != FALSE;
-		msg.player[i].bOut       = g_player[i].bOut != FALSE;
+		msg.player[i].bOut       = (g_player[i].bOut != FALSE) + (g_player[i].bIdle ? LOBBY_IDLE : 0);
 		msg.player[i].bAway      = g_player[i].bAway != FALSE;
 		strcpy(msg.player[i].name, g_player[i].name);
 	}
@@ -864,7 +868,7 @@ BOOL CoopIsLost()
 int CoopGetPlayerLives(int player)
 {
 	if ( !CoopIsRunning() || !CoopIsPlayer(player) )  return -1;
-	if ( g_player[player].bOut )  return g_player[player].bAway ? -1 : 0;
+	if ( g_player[player].bOut && !g_player[player].bIdle )  return g_player[player].bAway ? -1 : 0;
 	if ( g_player[player].nbSample == 0 )  return -1;
 	return g_player[player].sample[g_player[player].nbSample-1].lives;
 }
@@ -1496,7 +1500,7 @@ static void InitLevel()
 		g_player[i].bNew     = FALSE;
 		g_player[i].bReady   = FALSE;
 		g_player[i].bTick    = FALSE;	// for the next battle, each one has to say it again
-		g_player[i].bOut     = g_player[i].bAway;
+		g_player[i].bOut     = g_player[i].bAway || g_player[i].bIdle;
 		g_player[i].bRevive  = FALSE;
 		g_player[i].late     = 1.0*g_speed;
 		g_player[i].delay    = 2.5*g_speed;
@@ -1582,7 +1586,11 @@ BOOL CoopStart(int mission, const void* pLevel, int size, BOOL bOriginal, const 
 		if ( g_player[i].bJoin || g_state == COOP_LOBBY )  g_player[i].bAway = FALSE;
 		g_player[i].bJoin = FALSE;
 	}
-	if ( g_state == COOP_LOBBY )  g_bHub = (mission == COOP_HUB);
+	if ( g_state == COOP_LOBBY )
+	{
+		g_bHub = (mission == COOP_HUB);
+		g_player[0].bIdle = FALSE;	// he has just chosen it
+	}
 	if ( mission > COOP_CUSTOM )  KeepPreview(mission, pLevel, size);	// all have it now
 	g_mission = mission;
 	g_bAllDoors = bAllDoors;
@@ -1642,12 +1650,15 @@ void CoopReady()
 	if ( !g_bHost )  g_pLink->Send(0, &msg, sizeof(msg), TRUE);
 }
 
+static void CheckIdle(int player = -1);
+
 static void Go()
 {
 	g_state = COOP_PLAY;
 	g_bPause = FALSE;
 	SetClock(0);
 	g_timeSend = g_timeDelay = GetTime();
+	CheckIdle();
 }
 
 static void CheckReady()
@@ -1658,7 +1669,7 @@ static void CheckReady()
 	if ( !g_bHost || g_state != COOP_WAIT || !g_player[0].bReady )  return;
 	for ( i=1 ; i<MAXCOOP ; i++ )
 	{
-		if ( g_player[i].bLevel && !g_player[i].bReady && !g_player[i].bOut && GetTime()-g_timeLevel < DELAYREADY )  return;
+		if ( g_player[i].bLevel && !g_player[i].bReady && (!g_player[i].bOut || g_player[i].bIdle) && GetTime()-g_timeLevel < DELAYREADY )  return;
 	}
 	SendSure(&msg, sizeof(msg));
 	Go();
@@ -1744,7 +1755,15 @@ static void Release(int player)
 
 static void CheckOut()
 {
+	int		i;
+
 	if ( !CoopIsRunning() || CoopGetNbFighter() > 0 )  return;
+	for ( i=0 ; i<MAXCOOP ; i++ )
+	{
+		if ( !g_player[i].bPresent || !g_player[i].bIdle )  continue;
+		CheckIdle();	// they still have their lives
+		return;
+	}
 	if ( g_bBattle )
 	{
 		End((g_battleWinner == -1) ? COOPEND_NOBODY : COOPEND_WIN, max(g_battleWinner, 0));
@@ -1868,6 +1887,91 @@ void CoopComeBack()
 	g_player[g_self].bOut = FALSE;
 	InitSamples(g_self, TRUE);
 	g_pLink->Send(0, &msg, sizeof(msg), TRUE);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+// Who is idle
+
+BOOL CoopIsIdle(int player)
+{
+	return CoopIsPlayer(player) && g_player[player].bIdle;
+}
+
+BOOL CoopCanIdle()
+{
+	return g_state == COOP_PLAY && !g_bBattle && CoopIsFighting(g_self) && CoopGetNbFighter() > 1;
+}
+
+// Host: if nobody is in the level who plays, this one must come back, or with -1 all who are idle. While a level is
+// loaded, it is too early for it: see Go.
+
+static void CheckIdle(int player)
+{
+	MsgOut	msg = { COOPMSG_WAKE, g_level, 0, 0 };
+	int		i;
+
+	if ( !g_bHost || g_state != COOP_PLAY || CoopGetNbFighter() > 0 )  return;
+	for ( i=0 ; i<MAXCOOP ; i++ )
+	{
+		if ( !g_player[i].bPresent || !g_player[i].bIdle || (player != -1 && player != i) )  continue;
+		msg.player = i;
+		if ( i == 0 )  PushEvent(COOPEVENT_WAKE);
+		else           g_pLink->Send(i, &msg, sizeof(msg), TRUE);
+	}
+}
+
+// Host. The player has already done it on his own computer. This can have been in the level before this one, or he is
+// back in the lobby: it counts all the same.
+
+static void SetIdle(int player, BOOL bIdle)
+{
+	MsgOut	msg = { (BYTE)(bIdle ? COOPMSG_OUT : COOPMSG_BACK), g_level, (BYTE)(bIdle ? COOPOUT_IDLE : 0), (BYTE)player };
+	int		i;
+
+	if ( g_bBattle || !CoopIsPlayer(player) || (g_player[player].bIdle != FALSE) == (bIdle != FALSE) )  return;
+	if ( CoopIsRunning() && (g_player[player].bAway || (bIdle && g_player[player].bOut)) )  return;
+
+	g_player[player].bIdle = bIdle;
+	if ( CoopIsRunning() )
+	{
+		g_player[player].bOut = bIdle;
+		if ( bIdle )
+		{
+			Release(player);
+			for ( i=1 ; i<MAXCOOP ; i++ )  SendActions(i);	// the last that he has done comes before it
+		}
+		else
+		{
+			InitSamples(player, TRUE);
+		}
+		SendSure(&msg, sizeof(msg));
+		PushEvent(bIdle ? COOPEVENT_OUT : COOPEVENT_BACK, player, COOPOUT_IDLE);
+	}
+	SendLobby();
+	if ( bIdle )  CheckIdle(player);	// the last two have done it at the same time
+}
+
+void CoopSetIdle(BOOL bIdle)
+{
+	MsgOut	msg = { (BYTE)(bIdle ? COOPMSG_OUT : COOPMSG_BACK), g_level, (BYTE)(bIdle ? COOPOUT_IDLE : 0), (BYTE)g_self };
+
+	if ( g_state == COOP_OFF || g_bBattle || CoopIsIdle(g_self) == (bIdle != FALSE) )  return;
+	if ( bIdle && (!CoopCanIdle() || !CoopGetOption(COOPOPTION_IDLE)) )  return;
+	if ( g_bHost )
+	{
+		SetIdle(0, bIdle);
+		return;
+	}
+	if ( bIdle )  SendActions(0);
+	g_player[g_self].bIdle = bIdle;
+	if ( CoopIsPlaying() )
+	{
+		g_player[g_self].bOut = bIdle;
+		if ( bIdle )  g_player[g_self].bNew = FALSE;
+		else          InitSamples(g_self, TRUE);
+	}
+	g_pLink->Send(0, &msg, sizeof(msg), TRUE);
+	PushEvent(COOPEVENT_LOBBY);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -2278,6 +2382,7 @@ static void ReceiveLobby(const BYTE* pData, int size)
 		g_player[i].team       = msg.player[i].team%NBTEAM;
 		g_player[i].bTick      = msg.player[i].bTick != 0;
 		if ( i == g_self && CoopIsRunning() )  continue;	// he knows the rest before the host
+		g_player[i].bIdle = (msg.player[i].bOut & LOBBY_IDLE) != 0 && !g_bBattle;
 		if ( CoopIsRunning() && g_player[i].bAway && !msg.player[i].bAway )
 		{
 			InitSamples(i);
@@ -2337,12 +2442,14 @@ static void ReceiveHost(int peer, const BYTE* pData, int size)
 	if ( pData[0] == COOPMSG_OUT && size == sizeof(out) )
 	{
 		memcpy(&out, pData, sizeof(out));
-		if ( out.level == g_level && out.reason < COOPOUT_MAX )  SetOut(peer, out.reason);
+		if ( out.reason == COOPOUT_IDLE )  SetIdle(peer, TRUE);
+		else if ( out.level == g_level && out.reason < COOPOUT_MAX )  SetOut(peer, out.reason);
 		return;
 	}
 	if ( (pData[0] == COOPMSG_REVIVE || pData[0] == COOPMSG_BACK) && size == sizeof(out) )
 	{
 		memcpy(&out, pData, sizeof(out));
+		if ( out.type == COOPMSG_BACK && g_player[peer].bIdle )  SetIdle(peer, FALSE);
 		if ( out.level != g_level )  return;
 		if ( out.type == COOPMSG_BACK )  SetBack(peer);
 		else if ( CoopIsInLevel(peer) )  Revive(peer);
@@ -2417,7 +2524,14 @@ static void ReceivePlayer(const BYTE* pData, int size)
 			memcpy(&out, pData, sizeof(out));
 			if ( out.level != g_level || out.player >= MAXCOOP || out.reason >= COOPOUT_MAX || !CoopIsRunning() )  break;
 			if ( out.player == g_self && out.reason == COOPOUT_LOST && CoopIsPlaying() )  break;	// see CoopOut. Perhaps he is already back
+			if ( out.reason == COOPOUT_IDLE && (out.player == g_self || g_bBattle) )  break;	// he knows it already
 			g_player[out.player].bOut = TRUE;
+			if ( out.reason == COOPOUT_IDLE )
+			{
+				g_player[out.player].bIdle = TRUE;
+				PushEvent(COOPEVENT_OUT, out.player, out.reason);
+				break;
+			}
 			if ( out.reason != COOPOUT_LOST )  g_player[out.player].bAway = TRUE;
 			if ( out.player == g_self && out.reason != COOPOUT_LOST )  FreeState();	// see StopEntering
 			PushEvent(COOPEVENT_OUT, out.player, out.reason);
@@ -2434,9 +2548,16 @@ static void ReceivePlayer(const BYTE* pData, int size)
 			}
 			else if ( out.player != g_self && g_player[out.player].bOut )
 			{
-				g_player[out.player].bOut = FALSE;
+				if ( g_player[out.player].bIdle )  PushEvent(COOPEVENT_BACK, out.player);
+				g_player[out.player].bOut = g_player[out.player].bIdle = FALSE;
 				InitSamples(out.player, TRUE);
 			}
+			break;
+
+		case COOPMSG_WAKE:
+			if ( size != sizeof(out) )  break;
+			memcpy(&out, pData, sizeof(out));
+			if ( out.level == g_level && out.player == g_self && CoopIsIdle(g_self) )  PushEvent(COOPEVENT_WAKE);
 			break;
 
 		case COOPMSG_STATE:

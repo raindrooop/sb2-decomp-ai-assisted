@@ -213,6 +213,16 @@
 #define TX_COOPGOES                     587
 #define TX_COOPATDOOR                   588
 #define TX_COOPCHEST                    594
+#define TX_LOBBYIDLE                    835
+#define TX_BUTTON_IDLEBACK              834
+#define TX_BUTTON_IDLE                  833
+#define TX_COOPKEY_IDLE                 832
+#define TX_IDLEOLDHOST                  831
+#define TX_IDLEWAKE                     830
+#define TX_IDLEALONE                    829
+#define TX_IDLEBACK                     828
+#define TX_IDLE                         827
+#define TX_WATCHIDLE                    826
 #define TX_BATTLEOLDWATCH               825
 #define TX_BATTLEOLDPLAYER              824
 #define TX_DESIGNBLUPI8                 823

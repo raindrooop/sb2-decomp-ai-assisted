@@ -388,6 +388,7 @@ void CDecor::MoveStep()
 
 	if (m_phase == WM_PHASE_PLAY || m_phase == WM_PHASE_PLAYTEST) {
 		int keys = m_keyPress;
+		IdleStep(); // not in the original
 		g_bShareMine = TRUE;
 		if (ShareIsWatching()) m_keyPress = 0;
 		CoopFillNet();

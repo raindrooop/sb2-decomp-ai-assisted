@@ -848,6 +848,12 @@ static Phase table[] =
 				412, 156,
 				{ 1, TX_CHEATS }
 			},
+			{
+				WM_BUTTON1,			// not in the original
+				0,{ 1, IC_BT_IDLE },
+				300, 292,
+				{ 1, TX_BUTTON_IDLE }
+			},
 			{ 0 }
 		},
 	},
@@ -4756,6 +4762,9 @@ BOOL CEvent::TreatEventBase(UINT message, WPARAM wParam, LPARAM lParam)
 	pos = ConvLongToPos(lParam);
 	fwKeys = wParam;
 
+	// Not in the original: who was idle and does something in the lobby is there again.
+	if ((message == WM_KEYDOWN || message == WM_LBUTTONDOWN) && CoopGetState() == COOP_LOBBY && CoopIsIdle(CoopGetSelf())) CoopSetIdle(FALSE);
+
 	switch (message)
 	{
 	case WM_MOUSEWHEEL: // not in the original
@@ -4763,8 +4772,9 @@ BOOL CEvent::TreatEventBase(UINT message, WPARAM wParam, LPARAM lParam)
 		break;
 
 	case WM_KEYDOWN:
-		if (TalkKey(wParam, lParam)) return TRUE; // not in the original, like the next two
+		if (TalkKey(wParam, lParam)) return TRUE; // not in the original, like the next three
 		if (EmoteKey(wParam, lParam)) return TRUE;
+		if (IdleKey(wParam, lParam)) return TRUE;
 		if (m_phase == WM_PHASE_PLAY && CoopIsWatching() && m_pDecor->WatchKey(wParam, (lParam & 0x40000000) != 0)) return TRUE;
 		if (m_phase == WM_PHASE_NAMEGAMER ||
 			  m_phase == WM_PHASE_NETNAME || // not in the original
@@ -6587,7 +6597,8 @@ BOOL CEvent::ChangePhase(UINT phase)
 		SetDemo(WM_PHASE_GAMEWRITE, TRUE);
 		SetDemo(WM_PHASE_GAMEREADp, TRUE);
 #endif
-		if (CoopIsTogether()) SetEnable(WM_PHASE_CHEAT, CoopCanCheat()); // not in the original
+		if (CoopIsTogether()) SetEnable(WM_PHASE_CHEAT, CoopCanCheat()); // not in the original, like the next one
+		IdleMenu();
 		if (m_bMulti || CoopIsPlaying())
 		{
 			SetEnable(WM_PHASE_GAMEWRITE, FALSE);
@@ -7563,6 +7574,11 @@ void CEvent::ChangeButtons(int message)
 	if (IsCoopLobby()) // not in the original
 	{
 		CoopButton(message);
+		return;
+	}
+	if (m_phase == WM_PHASE_STOP) // not in the original
+	{
+		IdleButton();
 		return;
 	}
 	if (m_phase == WM_PHASE_CHEAT) // not in the original

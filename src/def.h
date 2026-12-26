@@ -828,6 +828,7 @@ enum {
 	IC_BT_BLUPITINY,
 	IC_BT_BLUPIGIANT,
 	IC_BT_FORALL,
+	IC_BT_IDLE, // UI: being idle
 	IC_BT_MAX
 };
 

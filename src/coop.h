@@ -45,6 +45,16 @@
 // - COOPMSG_BACK from each player who was out, as soon as his Blupi is in the level again, and from the host to all.
 //   Version 1.1 doesn't know these messages. Such a player just stays out, for himself and for all the others
 //
+// In the levels for one player, somebody can also be idle (bIdle): he wants to do something else for a while. Then he is
+// out too, but he has kept his lives and all that he had, and comes back when he wants (CDecor::IdleStep). He stays idle
+// when they go to another level. At least one player must be in the level: when nobody else is, the idle ones have to
+// come back.
+//
+// - COOPMSG_OUT with COOPOUT_IDLE from him, and from the host to all. Version 1.22 and the older ones don't know this
+//   reason, but COOPMSG_LOBBY tells them that he is out. With an older host (no COOPOPTION_IDLE), nobody can do it
+// - COOPMSG_BACK from him, and from the host to all
+// - COOPMSG_WAKE from the host: he has to come back
+//
 // This file and coop.cpp are about the messages, the players and the clock. The screens are in evcoop.cpp,
 // what is in the level is in deccoop.cpp, and what the players change in it is in share.h.
 
@@ -68,7 +78,8 @@ enum // CoopSetOption, the choices of the host
 	COOPOPTION_CHEAT = 2,	// may all players cheat, or only the host?
 	COOPOPTION_DOORS = 4,	// this bit and the next two: how many players a door needs, see CoopGetDoorNeed
 	COOPOPTION_GOAL = 32,	// do all have to reach the goal? See "Everybody at the goal" in decshare.cpp. Version 1.1 doesn't know it
-	COOPOPTION_ONCE = 64	// is it enough if each one has touched it once? Always, but a host with version 1.2 doesn't know it
+	COOPOPTION_ONCE = 64,	// is it enough if each one has touched it once? Always, but a host with version 1.2 doesn't know it
+	COOPOPTION_IDLE = 128	// can a player be idle? Always, but a host with version 1.22 doesn't know it
 };
 
 enum // CoopGetEvent
@@ -86,6 +97,8 @@ enum // CoopGetEvent
 	COOPEVENT_STATE,		// this is what he gets for it: take it (CoopTakeState), then call CoopEntered
 	COOPEVENT_PREVIEW,		// the level is there that the host has chosen in the lobby: CoopGetPreview
 	COOPEVENT_REVIVE,		// a cheat of this player: who is out comes back (CoopComeBack)
+	COOPEVENT_BACK,			// player is not idle any more
+	COOPEVENT_WAKE,			// this player can't be idle any longer, because nobody else is in the level
 	COOPEVENT_OLD,			// host: player wants to watch the battle, but his version doesn't know its start places
 	COOPEVENT_LOST			// the connection has ended: value = a LINKEND
 };
@@ -104,6 +117,7 @@ enum // CoopOut
 	COOPOUT_LOST,			// he has no life left, or has fallen out of the level
 	COOPOUT_LEFT,			// he has given up, or doesn't want to look at the others any more: he goes to the lobby
 	COOPOUT_WON,			// he was the last one
+	COOPOUT_IDLE,			// he only looks at the others until he wants to come back: see CoopSetIdle
 	COOPOUT_MAX
 };
 
@@ -244,6 +258,9 @@ extern void		CoopStop(int reason = COOPEND_HOST);	// host: back to the lobby
 extern void		CoopOut(int reason);			// this player is out, or has won a battle
 extern void		CoopRevive();			// a cheat: all who are out in this level come back. Not in a battle
 extern void		CoopComeBack();			// this player does it
+extern BOOL		CoopIsIdle(int player);	// also in the lobby, between two levels
+extern BOOL		CoopCanIdle();			// is there somebody else in the level who is not idle?
+extern void		CoopSetIdle(BOOL bIdle);	// this player is idle from now on, or not any more
 
 // To come into a level that is already running, see above.
 extern BOOL		CoopIsInLevel(int player);	// does he play at the moment? Also for those who are in the lobby

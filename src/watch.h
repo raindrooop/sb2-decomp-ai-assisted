@@ -10,7 +10,7 @@
 // he can do when he has none left. The host chooses the number in the lobby (CoopSetLives). Unlike in a game for one
 // player, the life that Blupi has at the moment is one of them: with 1, the first accident is the last one.
 //
-// Who has no life left, or has lost a battle, stays in the level and looks at the others (CoopIsWatching). WatchStep
+// Who has no life left, has lost a battle or is idle (CDecor::IdleBegin), stays in the level and looks at the others (CoopIsWatching). WatchStep
 // takes the place of BlupiStep, and WatchMove moves the camera: it follows one of them, or goes where the player wants.
 
 extern BOOL		LivesAreCounted();		// in this level, for all players
@@ -21,6 +21,7 @@ extern int		LivesGetTop();			// where the place begins that shows them, on the o
 
 extern void		WatchReset();			// a level begins
 extern void		WatchPlayer(int player);	// all must look at this one now
+extern int		WatchGetPlayer();		// whom he looks at. Also while he moves the camera: the last one. -1: nobody
 extern POINT	WatchGetPlace();		// where Blupi would be to see the same
 
 #endif

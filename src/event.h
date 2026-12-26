@@ -279,6 +279,9 @@ protected:
 	void	CoopSendChat();
 	void	CoopDrawKeys();
 	BOOL	TalkKey(WPARAM wParam, LPARAM lParam);
+	BOOL	IdleKey(WPARAM wParam, LPARAM lParam);
+	void	IdleMenu();
+	void	IdleButton();
 	BOOL	TalkChar(WPARAM wParam, LPARAM lParam);
 	void	TalkOpen(BOOL bOpen);
 	void	TalkPush(const char* pText);

@@ -94,7 +94,7 @@ static int GetLivesList(int* pList)
 	pList[nb++] = CoopGetSelf();
 	for (i = 0; i < MAXCOOP; i++)
 	{
-		if (i != CoopGetSelf() && (CoopIsFighting(i) || CoopGetPlayerLives(i) == 0)) pList[nb++] = i;
+		if (i != CoopGetSelf() && (CoopIsFighting(i) || CoopIsIdle(i) || CoopGetPlayerLives(i) == 0)) pList[nb++] = i;
 	}
 	return nb;
 }
@@ -144,6 +144,7 @@ void CDecor::LivesDraw()
 {
 	static const POINT	cross[9] = { { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 1, 0 }, { -1, 1 }, { 0, 1 }, { 1, 1 }, { 0, 0 } };
 	int		list[MAXCOOP], nb = GetLivesList(list), i, j, player, lives, lg, width;
+	BOOL	bIdle;
 	char	text[COOP_NAME + 3];
 	POINT	pos;
 
@@ -151,11 +152,12 @@ void CDecor::LivesDraw()
 	{
 		player = list[i];
 		lives = CoopGetPlayerLives(player);
-		if (player == CoopGetSelf()) lives = CoopIsWatching() ? 0 : max(m_nbVies, 0);
+		bIdle = CoopIsIdle(player);
+		if (player == CoopGetSelf()) lives = (CoopIsWatching() && !bIdle) ? 0 : max(m_nbVies, 0);
 		pos = GetLivesPos(i, nb);
 		pos = HudPos(pos.x, pos.y);
 
-		if (lives == 0) m_pPixmap->SetInk(OUTINK);
+		if (lives == 0 || bIdle) m_pPixmap->SetInk(OUTINK);
 		m_pPixmap->QuickIcon(GetBlupiChannel(CoopGetColor(player)), ICONLIFE, POINT(pos.x - ICONLIFEX, pos.y - ICONLIFEY));
 		m_pPixmap->SetInk(256);
 		if (lives == 0)
@@ -167,6 +169,12 @@ void CDecor::LivesDraw()
 				DrawText(m_pPixmap, POINT(pos.x + 5 + cross[j].x, pos.y + 8 + cross[j].y), (char*)"X", FONTLITTLE);
 				DrawText(m_pPixmap, POINT(pos.x + 6 + cross[j].x, pos.y + 8 + cross[j].y), (char*)"X", FONTLITTLE);
 			}
+			m_pPixmap->SetInk(OUTINK);
+		}
+		if (bIdle)
+		{
+			DrawLittle(m_pPixmap, POINT(pos.x + 3, pos.y + 9), (char*)"z");
+			DrawLittle(m_pPixmap, POINT(pos.x + 9, pos.y + 4), (char*)"Z");
 			m_pPixmap->SetInk(OUTINK);
 		}
 
@@ -184,7 +192,7 @@ void CDecor::LivesDraw()
 		strcpy(text, CoopGetName(player));
 		lg = strlen(text);
 		while (lg > 2 && GetTextWidth(text, FONTLITTLE) > width) strcpy(text + --lg - 2, "..");
-		DrawLittle(m_pPixmap, pos, text, (lives == 0) ? 170 : 256);
+		DrawLittle(m_pPixmap, pos, text, (lives == 0 || bIdle) ? 170 : 256);
 	}
 }
 
@@ -355,7 +363,6 @@ void CDecor::WatchHide()
 	m_blupiVitesse = m_blupiVector = POINT(0, 0);
 	m_blupiPos = m_blupiValidPos = POINT(-20 * DIMOBJX, -20 * DIMOBJY);
 	m_blupiPerso = m_blupiDynamite = m_blupiBullet = 0;
-	m_nbVies = 0;
 	m_jauges[JAUGE_AIR].SetHide(TRUE);
 	m_jauges[JAUGE_POWER].SetHide(TRUE);
 }
@@ -373,7 +380,11 @@ void CDecor::WatchStep()
 		g_watched = -1;
 		g_keyLast = m_keyPress; // what was for Blupi
 		g_keyDone = 0;
-		WatchHide();
+		if (!CoopIsIdle(CoopGetSelf())) // IdleBegin has already done it
+		{
+			WatchHide();
+			m_nbVies = 0;
+		}
 		WatchTakeView();
 	}
 	key = m_keyPress & ~g_keyLast & ~g_keyDone;
@@ -492,6 +503,11 @@ void CDecor::WatchMove()
 	WatchSetView();
 }
 
+int WatchGetPlayer()
+{
+	return CanWatch(g_watched) ? g_watched : -1;
+}
+
 POINT WatchGetPlace()
 {
 	if (!g_bFree && g_watched != -1) return g_placePos;
@@ -513,7 +529,7 @@ void CDecor::WatchDraw()
 	if (LivesAreCounted()) LivesDraw();
 	if (!CoopIsWatching() || !g_bWatch || ShareIsWatching()) return;
 
-	id = !CoopIsBattle() ? TX_WATCHNOLIFE : CoopIsLate() ? TX_WATCHLATE : TX_WATCHLOST;
+	id = CoopIsIdle(CoopGetSelf()) ? TX_WATCHIDLE : !CoopIsBattle() ? TX_WATCHNOLIFE : CoopIsLate() ? TX_WATCHLATE : TX_WATCHLOST;
 	LoadString(id, text, 100);
 	DrawTextCenter(m_pPixmap, HudPos(LXIMAGE / 2, WATCHY), text, FONTGOLD);
 

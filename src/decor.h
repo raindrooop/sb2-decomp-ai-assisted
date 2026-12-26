@@ -528,6 +528,15 @@ public:
 	void	JoinAppear();
 	POINT	JoinChoose(const POINT* pPlace, const BOOL* pValid, int nb, POINT pos);
 	void	JoinAgain();
+	void	IdleStates(BOOL** pList);
+	void	IdleAsk();
+	void	IdleWake();
+	void	IdleStep();
+	void	IdleBegin(BOOL bNow);
+	BOOL	IdleIsPlace(POINT* pPos, BOOL bAir);
+	BOOL	IdleFindOld(POINT* pPos);
+	BOOL	IdleFindPlayer(int player, POINT* pPos, POINT* pValid, int* pGoal);
+	void	IdleEnd();
 
 	// Watch.cpp (not in the original)
 	BOOL	LivesLeft();

@@ -3,8 +3,11 @@
 
 #include <windows.h>
 #include <stdlib.h>
+#include "cheats.h"
 #include "coop.h"
 #include "decor.h"
+#include "emote.h"
+#include "resource.h"
 #include "watch.h"
 #include "share.h"
 #include "step.h"
@@ -304,7 +307,7 @@ void CDecor::JoinAgain()
 	BOOL	bValid[MAXPLACE];
 	int		nb;
 
-	if (!CoopIsWatching() || !LivesAreCounted() || ShareIsLeaving()) return;
+	if (!CoopIsWatching() || CoopIsIdle(CoopGetSelf()) || !LivesAreCounted() || ShareIsLeaving()) return;
 	WatchHide(); // perhaps the last step was the one where he has lost his life
 	nb = JoinPlaces(place, bValid);
 	pos = JoinChoose(place, bValid, nb, m_blupiStartPos[0]);
@@ -325,6 +328,259 @@ void CDecor::JoinAgain()
 	m_blupiTimeShield = JOINSHIELD;
 	m_blupiPosMagic = pos;
 	JoinAppear();
+}
+
+/////////////////////////////////////////////////////////////////////////////
+// Being idle
+
+// The player does something else for a while: his Blupi disappears, and he looks at the others like somebody who has no
+// life left (watch.h). He keeps all that he had. When he comes back, he goes to the one whom he was looking at if the
+// host has allowed the key that brings a player to another one, otherwise to where he was before.
+
+#define IDLETIME		200				// steps: this long, he can still go if he can't do it at once
+#define IDLEDOWN		(8 * DIMOBJY)	// how far below the place where he was in the air he can stand now
+#define NBIDLESTATE		11
+#define NBIDLEVEHICLE	5				// the first ones
+
+typedef struct
+{
+	POINT	pos, valid;
+	int		dir;
+	BOOL	state[NBIDLESTATE];		// IdleStates
+	int		time;					// of what is around him
+	int		perso, dynamite, bullet;
+}
+Idle;
+
+static Idle	g_idle;
+static int	g_idleTime = 0;			// not 0: he wants to go
+static BOOL	g_bIdleBack = FALSE;	// he wants to come back
+
+void CDecor::IdleStates(BOOL** pList)
+{
+	BOOL*	pState[NBIDLESTATE] = { &m_blupiHelico, &m_blupiOver, &m_blupiJeep, &m_blupiTank, &m_blupiSkate,
+									&m_blupiShield, &m_blupiPower, &m_blupiCloud, &m_blupiHide, &m_blupiInvert, &m_blupiSuspend };
+
+	memcpy(pList, pState, sizeof(pState));
+}
+
+// The key or the button: he wants to go, or to come back. It is done at the beginning of the next step.
+
+void CDecor::IdleAsk()
+{
+	if (!CoopIsTogether() || CoopGetState() != COOP_PLAY) return;
+	if (CoopIsIdle(CoopGetSelf()))
+	{
+		g_bIdleBack = TRUE;
+		return;
+	}
+	if (CoopIsWatching()) return;
+	if (!CoopGetOption(COOPOPTION_IDLE)) CoopTell(TX_IDLEOLDHOST);
+	else if (!CoopCanIdle()) CoopTell(TX_IDLEALONE);
+	else g_idleTime = (g_idleTime == 0) ? IDLETIME : 0;
+}
+
+// Nobody else is in the level any more who plays. If they were about to leave it, this is over too.
+
+void CDecor::IdleWake()
+{
+	if (!CoopIsTogether() || !CoopIsIdle(CoopGetSelf())) return;
+	ShareStay();
+	g_bIdleBack = TRUE;
+	CoopTell(TX_IDLEWAKE);
+}
+
+// Before each step. After an accident, or with something in his hands, he goes a bit later.
+
+void CDecor::IdleStep()
+{
+	if (!CoopIsTogether() || !g_bStepBegin) return;
+	if (CoopIsIdle(CoopGetSelf()))
+	{
+		g_idleTime = 0;
+		if (!g_bIdleBack || ShareIsLeaving()) return; // then he comes back in the next level
+		g_bIdleBack = FALSE;
+		IdleEnd();
+		return;
+	}
+	g_bIdleBack = FALSE;
+	if (g_idleTime == 0) return;
+	g_idleTime--;
+	if (CoopIsWatching() || ShareIsLeaving()) g_idleTime = 0;
+	if (g_idleTime == 0 || (!m_blupiFocus && !ShareIsWaiting())) return;
+	g_idleTime = 0;
+	if (CoopCanIdle()) IdleBegin(TRUE);
+	else CoopTell(TX_IDLEALONE);
+}
+
+// bNow: he goes at this moment. Otherwise a level begins, and he was already idle in the one before.
+
+void CDecor::IdleBegin(BOOL bNow)
+{
+	BOOL*	pState[NBIDLESTATE];
+	int		i;
+
+	g_bShareMine = TRUE;
+	if (bNow)
+	{
+		EmoteStop(TRUE);
+		EmoteClose();
+		GoalLeave();
+		StopSound(SOUND_PUSH);
+		StopSound(SOUND_POP);
+		ShareRelease(FALSE);
+		if ((m_voyageIcon == GetIconPerso() && m_voyageChannel == CHBUTTON) || ((m_voyageIcon == 21 || m_voyageIcon == 252) && m_voyageChannel == CHELEMENT))
+		{
+			m_voyagePhase = m_voyageTotal; // what he has just found is already his
+			VoyageStep();
+		}
+	}
+	IdleStates(pState);
+	for (i = 0; i < NBIDLESTATE; i++) g_idle.state[i] = *pState[i];
+	g_idle.pos      = FlyGetPlace();
+	g_idle.valid    = m_blupiValidPos;
+	g_idle.dir      = m_blupiDir;
+	g_idle.time     = m_blupiTimeShield;
+	g_idle.perso    = m_blupiPerso;
+	g_idle.dynamite = m_blupiDynamite;
+	g_idle.bullet   = m_blupiBullet;
+	if (bNow)
+	{
+		CheatStars();
+		PlaySound(SOUND_RESSORT, m_blupiPos);
+	}
+	g_bShareMine = FALSE;
+	WatchHide();
+	if (bNow) CoopSetIdle(TRUE);
+}
+
+// Can he be there again? If he was in the air, he is on the ground below it now. bAir: he can stay in the air.
+
+BOOL CDecor::IdleIsPlace(POINT* pPos, BOOL bAir)
+{
+	POINT	pos = *pPos;
+	int		i;
+
+	if (!JoinIsPlace(pos, 0)) return FALSE;
+	for (i = 0; !bAir && !GoalIsPlace(pos, TRUE) && !IsDeepWater(pos) && !IsSurfWater(pos); i++)
+	{
+		pos.y++;
+		if (i == IDLEDOWN || !GoalIsPlace(pos, FALSE)) return FALSE;
+	}
+	if (IsLave(pos) || IsPiege(pos) || IsGoutte(pos, TRUE) || IsScie(pos) || IsBlitz(pos, TRUE) || IsTemp(pos)) return FALSE;
+	*pPos = pos;
+	return TRUE;
+}
+
+// Where he was, or the last place where he was safe before. He is in his vehicle again then.
+
+BOOL CDecor::IdleFindOld(POINT* pPos)
+{
+	BOOL*	pState[NBIDLESTATE];
+	BOOL	bAir;
+	int		i;
+
+	IdleStates(pState);
+	for (i = 0; i < NBIDLEVEHICLE; i++) *pState[i] = g_idle.state[i];
+	bAir = m_blupiHelico || m_blupiOver || CheatIsOn(CHEAT_FLY) || CheatIsOn(CHEAT_GHOST);
+	*pPos = g_idle.pos;
+	if (IdleIsPlace(pPos, bAir || (g_idle.state[NBIDLESTATE - 1] && GetTypeBarre(g_idle.pos) == 1))) return TRUE;
+	*pPos = g_idle.valid;
+	if (IdleIsPlace(pPos, bAir)) return TRUE;
+	for (i = 0; i < NBIDLEVEHICLE; i++) *pState[i] = FALSE;
+	return FALSE;
+}
+
+// To this player, like with the key. pGoal: the goal where he waits, or -1. pValid: his last safe place.
+
+BOOL CDecor::IdleFindPlayer(int player, POINT* pPos, POINT* pValid, int* pGoal)
+{
+	CoopSample	from, to;
+	double		part;
+	POINT		list[2];
+	BOOL		bNear;
+	int			i, safe;
+
+	if (!CoopGetPlace(player, &from, &to, &part, TRUE) || !(to.flags & COOPFLAG_SAFE)) return FALSE;
+	list[0] = POINT(to.x, to.y);
+	list[1] = *pValid = POINT(to.validX, to.validY);
+	*pGoal = GoalGet(player);
+	if (*pGoal != -1)
+	{
+		*pPos = m_moveObject[*pGoal].posCurrent;
+		return TRUE;
+	}
+	bNear = (abs(list[0].x - list[1].x) <= JOINAWAY && abs(list[0].y - list[1].y) <= JOINAWAY); // see JoinPlaces
+	for (safe = 1; safe >= 0; safe--)
+	{
+		for (i = (bNear || safe == 0); i < 2; i++)
+		{
+			if (!JoinIsPlace(list[i], safe)) continue;
+			*pPos = *pValid = list[i];
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+void CDecor::IdleEnd()
+{
+	POINT	place[MAXPLACE], pos, valid;
+	BOOL	bValid[MAXPLACE], bPower = FALSE, bOld = FALSE;
+	BOOL*	pState[NBIDLESTATE];
+	int		i, nb, goal = -1;
+
+	if (!CoopGetOption(COOPOPTION_WARP) || !IdleFindPlayer(WatchGetPlayer(), &pos, &valid, &goal))
+	{
+		goal = -1;
+		bOld = IdleFindOld(&pos);
+		if (!bOld)
+		{
+			nb = JoinPlaces(place, bValid);
+			pos = JoinChoose(place, bValid, nb, m_blupiStartPos[0]);
+		}
+		valid = (bOld && JoinIsPlace(g_idle.valid, 0)) ? g_idle.valid : pos;
+	}
+	CoopSetIdle(FALSE);
+	if (CoopIsWatching()) return;
+
+	WatchReset();
+	m_blupiPos = pos;
+	m_blupiValidPos = valid;
+	m_blupiPosHelico = pos;
+	m_blupiPosMagic = pos;
+	m_blupiDir = g_idle.dir;
+	m_blupiRestart = FALSE;
+	m_scrollPoint = pos;
+	m_scrollAdd = POINT(0, 0);
+	m_posDecor = GetPosDecor(pos);
+	StopBlupi(TRUE);
+
+	m_blupiPerso = g_idle.perso;
+	m_blupiDynamite = g_idle.dynamite;
+	m_blupiBullet = g_idle.bullet;
+	IdleStates(pState);
+	for (i = NBIDLEVEHICLE; i < NBIDLESTATE - 1; i++)
+	{
+		*pState[i] = g_idle.state[i] && g_idle.time > 0;
+		bPower |= *pState[i];
+	}
+	m_blupiShield |= !bPower; // he can't know what is waiting for him there
+	m_blupiTimeShield = bPower ? g_idle.time : JOINSHIELD;
+	m_jauges[JAUGE_POWER].SetLevel(m_blupiTimeShield);
+	m_jauges[JAUGE_POWER].SetHide(!bPower);
+	m_blupiSuspend = bOld && g_idle.state[NBIDLESTATE - 1] && GetTypeBarre(pos) == 1;
+
+	JoinAppear();
+	g_bShareMine = TRUE;
+	if (m_blupiHelico || m_blupiOver)
+	{
+		if (!GoalIsPlace(pos, TRUE)) m_blupiAction = ACTION_MARCH; // he hovers
+		PlaySound(SOUND_HELICOLOW, pos, TRUE);
+	}
+	if (m_blupiJeep || m_blupiTank) PlaySound(SOUND_JEEPLOW, pos, TRUE);
+	if (goal != -1) GoalWait(goal, TRUE);
+	g_bShareMine = FALSE;
 }
 
 /////////////////////////////////////////////////////////////////////////////
