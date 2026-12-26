@@ -66,6 +66,7 @@ MsgHello;
 
 #define HELLO_TEAMS		1			// LevelTeams
 #define HELLO_TOLD		2			// host: it has been told that he can't watch, see Enter
+#define HELLO_STARTS	4			// LevelTeams::coop
 
 typedef struct
 {
@@ -306,7 +307,7 @@ static int			g_nbEvent = 0;
 
 static CoopAction	g_out[MAXCOOP][MAXACTION];	// what has to be sent. A player only sends to the host
 static int			g_nbOut[MAXCOOP];
-static BYTE			g_startTeam[MAXCOOP];	// or NBTEAM
+static BYTE			g_startTeam[MAXCOOP];	// or NBTEAM. In co-op, the start places: see StartChoose
 static CoopAction*	g_pWait = NULL;		// what has arrived, until it is shown
 static int			g_nbWait = 0;
 static int			g_maxWait = 0;
@@ -518,7 +519,7 @@ BOOL CoopJoin(CLink* pLink, const char* pName, int color, BOOL bFirstGame, BOOL 
 	msg.color      = color;
 	msg.bFirstGame = bFirstGame != FALSE;
 	CopyText(msg.name, pName, COOP_NAME);
-	msg.name[COOP_NAME] = HELLO_TEAMS;
+	msg.name[COOP_NAME] = HELLO_TEAMS|HELLO_STARTS;
 	return pLink->Send(0, &msg, sizeof(msg), TRUE);
 }
 
@@ -691,7 +692,8 @@ int CoopGetTeam(int player)
 }
 
 // The teams when the level has begun, also for who comes in later: the places of the teams and the colors of their
-// bombs depend on them (see decbattle.cpp), and must be the same for all.
+// bombs depend on them (see decbattle.cpp), and must be the same for all. In the other levels, it is the start place of
+// this player (StartChoose), or -1.
 
 int CoopGetStartTeam(int player)
 {
@@ -895,7 +897,7 @@ int CoopFindOld()
 
 	for ( i=1 ; i<MAXCOOP ; i++ )
 	{
-		if ( g_player[i].bPresent && !(g_player[i].know & HELLO_TEAMS) )  return i;
+		if ( g_player[i].bPresent && !(g_player[i].know & (g_bBattle ? HELLO_TEAMS : HELLO_STARTS)) )  return i;
 	}
 	return -1;
 }
@@ -1567,6 +1569,25 @@ static BOOL SendLevel(int player)
 	return TRUE;
 }
 
+// Host: gives a start place to everybody in this level, or only to this player, who comes in while it is running.
+
+static void ChooseStarts(int player)
+{
+	int		i, color[MAXCOOP];
+
+	if ( g_bBattle )
+	{
+		for ( i=0 ; i<MAXCOOP && player == -1 ; i++ )  g_startTeam[i] = g_player[i].bPresent ? g_player[i].team : NBTEAM;
+		return;
+	}
+	for ( i=0 ; i<MAXCOOP ; i++ )
+	{
+		color[i] = (g_player[i].bPresent && (player == i || (player == -1 && !g_player[i].bAway))) ? g_player[i].color : -1;
+		if ( player == -1 || player == i || !g_player[i].bPresent )  g_startTeam[i] = NBTEAM;
+	}
+	StartChoose(g_pLevelData, color, g_startTeam);
+}
+
 // From the lobby, or with the hub also from another level.
 
 BOOL CoopStart(int mission, const void* pLevel, int size, BOOL bOriginal, const BYTE* pDoors, BOOL bAllDoors, BOOL bRefill)
@@ -1599,7 +1620,7 @@ BOOL CoopStart(int mission, const void* pLevel, int size, BOOL bOriginal, const 
 	g_level ++;
 	g_bLevelOriginal = bOriginal;
 	memcpy(g_doors, pDoors, sizeof(g_doors));
-	for ( i=0 ; i<MAXCOOP ; i++ )  g_startTeam[i] = g_player[i].bPresent ? g_player[i].team : NBTEAM;
+	ChooseStarts(-1);
 	if ( !SendLevel(-1) )  return FALSE;
 
 	InitLevel();
@@ -2013,6 +2034,7 @@ static void Enter(int player)
 		g_player[player].know |= HELLO_TOLD;
 		return;
 	}
+	ChooseStarts(player);
 	if ( !SendLevel(player) )  return;
 	g_player[player].bJoin  = TRUE;
 	g_player[player].bReady = FALSE;
@@ -2408,7 +2430,7 @@ static void ReceiveHost(int peer, const BYTE* pData, int size)
 	if ( pData[0] == COOPMSG_HELLO && size == sizeof(hello) && !g_player[peer].bPresent )
 	{
 		memcpy(&hello, pData, sizeof(hello));
-		know = hello.name[COOP_NAME];
+		know = hello.name[COOP_NAME] & ~HELLO_TOLD;
 		hello.name[COOP_NAME] = 0;
 		AddPlayer(peer, hello.name, hello.color, hello.bFirstGame != 0);
 		g_player[peer].know = know;

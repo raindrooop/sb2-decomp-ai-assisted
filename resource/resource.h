@@ -364,6 +364,15 @@
 #define TX_COOPGOES                     587
 #define TX_COOPATDOOR                   588
 #define TX_COOPCHEST                    594
+#define TX_COOPOLDPLAYER                844
+#define TX_DESIGNCOOP8                  843
+#define TX_DESIGNCOOP7                  842
+#define TX_DESIGNCOOP6                  841
+#define TX_DESIGNCOOP5                  840
+#define TX_DESIGNCOOP4                  839
+#define TX_DESIGNCOOP3                  838
+#define TX_DESIGNCOOP2                  837
+#define TX_DESIGNCOOP1                  836
 #define TX_LOBBYIDLE                    835
 #define TX_BUTTON_IDLEBACK              834
 #define TX_BUTTON_IDLE                  833

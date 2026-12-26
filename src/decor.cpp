@@ -163,7 +163,7 @@ void CDecor::InitDecor()
 		m_blupiStartPos[i] = POINT( 194, 192 + BLUPIOFFY );
 		m_blupiStartDir[i] = DIR_RIGHT;
 	}
-	m_startTeams = 0;
+	m_startTeams = m_startCoop = 0;
 	m_blupiAction = ACTION_STOP;
 	m_blupiPhase = 0;
 	m_blupiIcon = 0;
@@ -237,8 +237,8 @@ void CDecor::PlayPrepare(BOOL bTest)
 	}
 	else
 	{
-		m_blupiPos = m_blupiStartPos[0];
-		m_blupiDir = m_blupiStartDir[0];
+		m_blupiPos = m_blupiStartPos[GetStart()]; // original: 0
+		m_blupiDir = m_blupiStartDir[GetStart()];
 	}
 
 	if (m_blupiDir == DIR_LEFT)
@@ -2557,6 +2557,7 @@ void CDecor::AdaptDoors(BOOL bPrivate, int mission)
 						OpenDoor(cel);
 						for (int j = 0; j < MAXTEAM; j++)
 						{
+							m_startCoop = 0; // not in the original: all come out of this door
 							m_blupiStartPos[j] = newPosBlupi;
 							m_blupiStartDir[j] = (m_blupiStartPos[j].x < cel.x * DIMOBJX) ? DIR_RIGHT : DIR_LEFT;
 						}

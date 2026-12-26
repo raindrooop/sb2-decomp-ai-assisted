@@ -131,7 +131,7 @@ typedef struct
 	short magic;			// TEAMS_MAGIC, or nothing of this is there
 	short bUse;				// in a level that comes from the host: do all players know this?
 	short starts;			// which teams have a place of their own: bit 4 is for team 5, bit 7 for team 8
-	short free;
+	short coop;				// not for a battle: which players have a start place of their own in co-op, bit 1 is for the second color. See StartChoose
 	POINT blupiPos[NBTEAM - MAXTEAM];
 	int blupiDir[NBTEAM - MAXTEAM];
 	BYTE bomb[MAXMOVEOBJECT / 8 + 1];	// a bit for each object: it is a bomb of the other team, 4 numbers higher
@@ -507,6 +507,9 @@ public:
 	void	BattleWriteTeams(DescFile* pDesc, MoveObject* pObject);
 	void	SetBuildBattle(BOOL bBattle);
 	void	DeleteStart(POINT cel);
+	void	PlaceStart(int color, POINT pos, BOOL bAll);
+	void	SameStarts();
+	int		GetStart(BOOL* pbOwn = NULL);
 	void	DrawStarts(POINT posDecor);
 	void	BattlePrepare(const int* pTeam);
 	void	BattleBombs(const int* pHome);
@@ -812,6 +815,7 @@ protected:
 	BOOL        m_bDrawSecret;  	// showsecret
 	BOOL        m_bBuildOfficialMissions; 	// xmission/xnjttjpo
 	BOOL		m_bBuildBattle;				// not in the original: the editor has a level for battles, with NBTEAM teams
+	int			m_startCoop;				// not in the original: the same for co-op, but from the second color on
 	int			m_startTeams;				// not in the original: which of the teams from MAXTEAM on have a start place, see LevelTeams
 	BOOL        m_bNetPacked;		// netpacked
 	BOOL        m_bNetMovePredict;  // ynosmooth

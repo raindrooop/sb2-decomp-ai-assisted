@@ -304,6 +304,11 @@ network or the internet. They can go through a whole game together, or play one 
 - The host can also choose the levels made in the level editor: "Custom levels" on the settings page. They are those of
   the saved game that is chosen there. Its arrows go to the other ones that have some. The others don't need the files,
   they get the level from the host.
+- In the level editor, the Blupi button has all 8 colors, so each player can have a start point of their own, for example
+  in a puzzle for several players. Yellow is the usual start point, and the others only count in co-op. Everybody begins
+  at the place of their color. Who has none in this level takes one that is free, and if there is none, the usual one.
+  Click again on the same place to turn a Blupi around, use the eraser or the right mouse button to take it away, and
+  hold Ctrl to let all begin at one place. A player with version 1.22 or older begins at the usual start point.
 - The host can give each player 1 to 10 lives, or play without counting them, which is the default. The lives of all
   players are at the bottom left, and everybody has their own. After a level that has been finished, everybody has at
   least the chosen number again. If the players only go through a door to another area, who had none left goes on with

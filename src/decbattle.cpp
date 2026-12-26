@@ -20,6 +20,8 @@
 // A level that has been changed with the editor can also have a start place and bombs for each of the teams 5 to 8
 // (LevelTeams). A team with a place of its own lives there and shares nothing. The levels of the games have none.
 //
+// The other levels can have start places for co-op in the same way (StartChoose).
+//
 // Players who live at the same place begin next to each other: BattleFind looks for the nearest place where one can
 // stand, that is not dangerous, and that has a way to the start place and back.
 //
@@ -70,7 +72,7 @@ void CDecor::BattleDrawBomb(int rank, POINT pos)
 }
 
 /////////////////////////////////////////////////////////////////////////////
-// The start places and bombs of the teams 5 to 8 in a level
+// The start places and bombs of the teams 5 to 8 in a level, and the start places for co-op
 
 // Returns NULL if the level has none. All places in it are good after that.
 
@@ -82,6 +84,7 @@ LevelTeams* GetLevelTeams(DescFile* pDesc)
 	static_assert(sizeof(LevelTeams) <= sizeof(pDesc->reserve3), "LevelTeams");
 	if ( pTeams->magic != TEAMS_MAGIC )  return NULL;
 	pTeams->starts &= (1<<NBTEAM)-(1<<MAXTEAM);
+	pTeams->coop &= (1<<NBTEAM)-2;
 	for ( i=0 ; i<NBTEAM-MAXTEAM ; i++ )
 	{
 		pTeams->blupiPos[i].x = min(max(pTeams->blupiPos[i].x, 0), MAXCELX*DIMOBJX-1);
@@ -96,9 +99,10 @@ void CDecor::BattleReadTeams(const LevelTeams* pTeams)
 	int		i;
 
 	m_startTeams = pTeams->starts;
+	m_startCoop = pTeams->coop;
 	for ( i=MAXTEAM ; i<NBTEAM ; i++ )
 	{
-		if ( !(m_startTeams & 1<<i) )  continue;
+		if ( !((m_startTeams|m_startCoop) & 1<<i) )  continue;
 		m_blupiStartPos[i] = pTeams->blupiPos[i-MAXTEAM];
 		m_blupiStartDir[i] = pTeams->blupiDir[i-MAXTEAM];
 	}
@@ -124,14 +128,15 @@ void CDecor::BattleWriteTeams(DescFile* pDesc, MoveObject* pObject)
 	LevelTeams*	pTeams = (LevelTeams*)pDesc->reserve3;
 	int			i;
 
-	if ( m_startTeams != 0 )
+	if ( (m_startTeams|m_startCoop) != 0 )
 	{
 		pTeams->magic  = TEAMS_MAGIC;
 		pTeams->starts = m_startTeams;
+		pTeams->coop   = m_startCoop;
 	}
 	for ( i=MAXTEAM ; i<NBTEAM ; i++ )
 	{
-		if ( !(m_startTeams & 1<<i) )  continue;
+		if ( !((m_startTeams|m_startCoop) & 1<<i) )  continue;
 		pTeams->blupiPos[i-MAXTEAM] = m_blupiStartPos[i];
 		pTeams->blupiDir[i-MAXTEAM] = m_blupiStartDir[i];
 	}
@@ -150,16 +155,102 @@ void CDecor::SetBuildBattle(BOOL bBattle)
 	m_bBuildBattle = bBattle;
 }
 
-// The editor empties this cell. The first MAXTEAM start places are always somewhere, the others don't have to be.
+// The editor empties this cell. In a level for battles, the first MAXTEAM start places are always somewhere, the others
+// don't have to be. In the other levels, only the first one is always there.
 
 void CDecor::DeleteStart(POINT cel)
 {
 	int		i;
 
-	for ( i=MAXTEAM ; i<NBTEAM ; i++ )
+	for ( i=1 ; i<NBTEAM ; i++ )
 	{
-		if ( m_blupiStartPos[i].x/DIMOBJX == cel.x && m_blupiStartPos[i].y/DIMOBJY == cel.y )  m_startTeams &= ~(1<<i);
+		if ( m_blupiStartPos[i].x/DIMOBJX != cel.x || m_blupiStartPos[i].y/DIMOBJY != cel.y )  continue;
+		m_startTeams &= ~(1<<i);
+		m_startCoop  &= ~(1<<i);
 	}
+	SameStarts();
+}
+
+// The players without a start place of their own begin where the first one is. The original writes it like this too.
+
+void CDecor::SameStarts()
+{
+	int		i;
+
+	if ( m_bBuildBattle )  return;
+	for ( i=1 ; i<NBTEAM ; i++ )
+	{
+		if ( m_startCoop & 1<<i )  continue;
+		m_blupiStartPos[i] = m_blupiStartPos[0];
+		m_blupiStartDir[i] = m_blupiStartDir[0];
+	}
+}
+
+// The editor puts a Blupi into a level that is not for battles. With bAll, all of them begin there.
+
+void CDecor::PlaceStart(int color, POINT pos, BOOL bAll)
+{
+	BOOL	bOwn;
+
+	if ( bAll )  color = m_startCoop = 0;
+	bOwn = (color == 0 || (m_startCoop & 1<<color));
+	if ( bOwn && pos.x == m_blupiStartPos[color].x && pos.y == m_blupiStartPos[color].y )
+	{
+		// the same cell again: he turns around
+		m_blupiStartDir[color] = (m_blupiStartDir[color] == DIR_LEFT) ? DIR_RIGHT : DIR_LEFT;
+	}
+	else
+	{
+		DeleteStart(POINT(pos.x/DIMOBJX, pos.y/DIMOBJY));	// only one of them is in a cell
+		m_blupiStartPos[color] = pos;
+		if ( !bOwn )  m_blupiStartDir[color] = DIR_RIGHT;
+		if ( color != 0 )  m_startCoop |= 1<<color;
+		if ( pos.x == m_blupiStartPos[0].x && pos.y == m_blupiStartPos[0].y )  m_startCoop &= ~(1<<color);
+	}
+	SameStarts();
+}
+
+// Where do they begin in co-op? The host decides it. pColor: the players who need a place, or -1. pPlace: gets the number
+// of their start place, or NBTEAM: this is not one of their own. Those of the others are already there.
+//
+// Everybody has the place of his color. A level can need somebody at each place, whatever colors the players have: who has
+// no place in it goes to one that is free. If there is none, he begins where the first color is.
+
+void StartChoose(void* pLevel, const int* pColor, BYTE* pPlace)
+{
+	LevelTeams*	pTeams = GetLevelTeams((DescFile*)pLevel);
+	int			i, j, pass, starts, used = 0;
+
+	for ( i=0 ; i<MAXCOOP ; i++ )  used |= (pPlace[i] < NBTEAM) ? 1<<pPlace[i] : 0;
+	if ( pTeams == NULL || pTeams->coop == 0 )  return;
+	starts = pTeams->coop|1;
+
+	for ( pass=0 ; pass<2 ; pass++ )
+	{
+		for ( i=0 ; i<MAXCOOP ; i++ )
+		{
+			if ( pColor[i] < 0 || pPlace[i] < NBTEAM )  continue;
+			for ( j=(pass == 0) ? pColor[i] : 0 ; j<NBTEAM ; j++ )
+			{
+				if ( starts & ~used & 1<<j )  break;
+				if ( pass == 0 )  j = NBTEAM;
+			}
+			if ( j >= NBTEAM )  continue;
+			pPlace[i] = j;
+			used |= 1<<j;
+		}
+	}
+}
+
+// The start place of this player, in a level that is not for battles. pbOwn: does nobody else begin there?
+
+int CDecor::GetStart(BOOL* pbOwn)
+{
+	int		place = (CoopIsTogether() && m_startCoop != 0) ? CoopGetStartTeam(CoopGetSelf()) : -1;
+
+	if ( place > 0 && !(m_startCoop & 1<<place) )  place = -1;
+	if ( pbOwn != NULL )  *pbOwn = (place != -1);
+	return max(place, 0);
 }
 
 // In the editor. If one of the first MAXTEAM is at the same place, the number is above that of this one.
@@ -171,13 +262,14 @@ void CDecor::DrawStarts(POINT posDecor)
 
 	for ( i=NBTEAM-1 ; i>=MAXTEAM ; i-- )
 	{
-		if ( !(m_startTeams & 1<<i) )  continue;
+		if ( !((m_startTeams|m_startCoop) & 1<<i) )  continue;
 		for ( j=0, up=0 ; j<MAXTEAM ; j++ )
 		{
 			if ( m_blupiStartPos[j].x == m_blupiStartPos[i].x && m_blupiStartPos[j].y == m_blupiStartPos[i].y )  up = 16;
 		}
 		pos = m_blupiStartPos[i]-posDecor;
 		m_pPixmap->QuickIcon(GetBlupiChannel(i), (m_blupiStartDir[i] == DIR_RIGHT) ? 0 : 4, pos);
+		if ( !m_bBuildOfficialMissions )  continue;	// like the original for the first colors
 		m_pPixmap->QuickIcon(CHCOLOR, ICON_COLORMARK+i, POINT(pos.x+10+(i-MAXTEAM)*8-12, pos.y-20-up));
 	}
 }

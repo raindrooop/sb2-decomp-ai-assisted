@@ -310,7 +310,7 @@ void CDecor::JoinAgain()
 	if (!CoopIsWatching() || CoopIsIdle(CoopGetSelf()) || !LivesAreCounted() || ShareIsLeaving()) return;
 	WatchHide(); // perhaps the last step was the one where he has lost his life
 	nb = JoinPlaces(place, bValid);
-	pos = JoinChoose(place, bValid, nb, m_blupiStartPos[0]);
+	pos = JoinChoose(place, bValid, nb, m_blupiStartPos[GetStart()]);
 	CoopComeBack();
 	if (CoopIsWatching()) return;
 
@@ -537,7 +537,7 @@ void CDecor::IdleEnd()
 		if (!bOld)
 		{
 			nb = JoinPlaces(place, bValid);
-			pos = JoinChoose(place, bValid, nb, m_blupiStartPos[0]);
+			pos = JoinChoose(place, bValid, nb, m_blupiStartPos[GetStart()]);
 		}
 		valid = (bOld && JoinIsPlace(g_idle.valid, 0)) ? g_idle.valid : pos;
 	}
@@ -658,8 +658,8 @@ BOOL CDecor::JoinLoad(const BYTE* pData, int size)
 {
 	CState	state((BYTE*)pData, size, TRUE);
 	POINT	place[MAXPLACE], pos;
-	BOOL	bValid[MAXPLACE];
-	int		i, nb = 0;
+	BOOL	bValid[MAXPLACE], bOwn;
+	int		i, start, nb = 0;
 
 	state.Num(nb, 0, MAXPLACE);
 	for (i = 0; i < nb; i++)
@@ -679,7 +679,9 @@ BOOL CDecor::JoinLoad(const BYTE* pData, int size)
 		if (!CoopIsBattle() && ShareGetNb(TYPE_CLE1 + i) > 0) m_blupiCle |= 1 << i;
 	}
 
-	pos = JoinChoose(place, bValid, nb, m_blupiPos);
+	start = GetStart(&bOwn);
+	if (bOwn && JoinIsPlace(m_blupiStartPos[start], 1)) pos = m_blupiStartPos[start]; // the level needs somebody there
+	else pos = JoinChoose(place, bValid, nb, m_blupiPos);
 	m_blupiPos = m_blupiValidPos = pos;
 	m_blupiPosHelico = pos; // a teleporter there does not take him away at once
 	m_scrollPoint = pos;

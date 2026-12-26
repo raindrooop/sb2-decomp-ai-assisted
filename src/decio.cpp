@@ -249,8 +249,9 @@ BOOL CDecor::Read(int gamer, int mission, BOOL bUser)
 
 	// not in the original: the start places of more teams. All players must have the same ones, so the host decides.
 	pTeams = GetLevelTeams(pBuffer);
-	if (pTeams != NULL && bHost && !pTeams->bUse) pTeams = NULL;
+	if (pTeams != NULL && bHost && !pTeams->bUse) pTeams->starts = 0;
 	if (pTeams != NULL) BattleReadTeams(pTeams);
+	if (pTeams != NULL && bHost && !pTeams->bUse) pTeams = NULL;
 
 	nb = ReadPart(m_decor, sizeof(Cellule), MAXCELX * MAXCELY, file, &pLevel, &rest);
 	if (nb < MAXCELX * MAXCELY) goto error;

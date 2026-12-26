@@ -2167,7 +2167,8 @@ void CEvent::CoopTakeSave()
 }
 
 // All players must begin at the same places: a level of the editor only has them for the teams 5 to 8 (LevelTeams) if
-// nobody has an older version. Otherwise it is as if they weren't there.
+// nobody has an older version. Otherwise it is as if they weren't there. Those for co-op are always there: who has an older
+// version begins at the usual place.
 
 static int	g_oldPlayer = -1;
 
@@ -2177,8 +2178,17 @@ static void ChooseTeams(DescFile* pDesc)
 
 	g_oldPlayer = -1;
 	if (pTeams == NULL) return;
-	if (CoopIsBattle()) g_oldPlayer = CoopFindOld();
-	if (CoopIsBattle() && g_oldPlayer == -1) pTeams->bUse = TRUE;
+	if (CoopIsBattle())
+	{
+		pTeams->coop = 0;
+		g_oldPlayer = CoopFindOld();
+		pTeams->bUse = (g_oldPlayer == -1);
+		if (!pTeams->bUse) ZeroMemory(pTeams, sizeof(LevelTeams));
+		return;
+	}
+	pTeams->bUse = pTeams->starts = 0;
+	ZeroMemory(pTeams->bomb, sizeof(pTeams->bomb));
+	if (pTeams->coop != 0) g_oldPlayer = CoopFindOld();
 	else ZeroMemory(pTeams, sizeof(LevelTeams));
 }
 
@@ -2395,7 +2405,7 @@ void CEvent::TreatCoop(CoopEvent* pEvent)
 		WatchReset();
 		ChangePhase(WM_PHASE_PLAY);
 		if (CoopIsLost()) m_pDecor->CoopTell(TX_COOPALLLOST);
-		if (CoopIsHost() && g_oldPlayer != -1) m_pDecor->CoopTell(TX_BATTLEOLDPLAYER, CoopGetName(g_oldPlayer));
+		if (CoopIsHost() && g_oldPlayer != -1) m_pDecor->CoopTell(CoopIsBattle() ? TX_BATTLEOLDPLAYER : TX_COOPOLDPLAYER, CoopGetName(g_oldPlayer));
 		g_oldPlayer = -1;
 		if (m_phase == WM_PHASE_PLAY)
 		{

@@ -3151,29 +3151,30 @@ void CEvent::AdaptView()
 	MouseSprite(m_oldMousePos);
 }
 
-// Not in the original: in a level for battles, the menu with the start places also has the other colors, next to the
-// first ones. The items keep the numbers that CDecor::PlaceDecor10 knows: these are the last ones.
+// Not in the original: the menu with the start places also has the other colors, next to the first ones. The items keep the
+// numbers that CDecor::PlaceDecor10 knows: these are the last ones. In a level for battles, they are teams. In the others,
+// they are for co-op, also in those of the player: the original only has the first color there.
 
 static int	g_iconStart[] = { 12, 11, MENU_COLOR + ICON_COLORHEAD, MENU_COLOR + ICON_COLORHEAD + 1, MENU_COLOR + ICON_COLORHEAD + 2,
 	MENU_COLOR + ICON_COLORHEAD + 3, MENU_COLOR + ICON_COLORHEAD + 4, MENU_COLOR + ICON_COLORHEAD + 5, MENU_COLOR + ICON_COLORHEAD + 6,
 	MENU_COLOR + ICON_COLORHEAD + 7, 63, 62, 64 };
 static int	g_tipStart[] = { 12, 1008, 1055, 1056, 1057, 1058, TX_DESIGNBLUPI5, TX_DESIGNBLUPI6, TX_DESIGNBLUPI7, TX_DESIGNBLUPI8, 1035, 1034, 1036 };
-static BOOL	g_bMenuStart = FALSE;
+static int	g_tipCoop[] = { 12, 1008, TX_DESIGNCOOP1, TX_DESIGNCOOP2, TX_DESIGNCOOP3, TX_DESIGNCOOP4, TX_DESIGNCOOP5, TX_DESIGNCOOP6, TX_DESIGNCOOP7, TX_DESIGNCOOP8, 1035, 1034, 1036 };
 static int	g_nbMenuStart = 0;
 
 int CEvent::GetMenuBlupi()
 {
 	int menu = GetMenu(WM_DECOR11);
 
-	if (!g_bMenuStart || menu <= MAXTEAM) return menu;
+	if (menu <= MAXTEAM) return menu;
 	return (menu <= NBTEAM) ? menu - MAXTEAM - 1 + DESIGN_BLUPI5 : menu - (NBTEAM - MAXTEAM);
 }
 
 void CEvent::SetMenuBlupi(int index)
 {
-	if (g_bMenuStart && index >= DESIGN_BLUPI5) index += MAXTEAM + 1 - DESIGN_BLUPI5;
-	else if (g_bMenuStart && index > MAXTEAM) index += NBTEAM - MAXTEAM;
-	else if (index >= g_nbMenuStart) index = 1; // the last level had more items
+	if (index >= DESIGN_BLUPI5) index += MAXTEAM + 1 - DESIGN_BLUPI5;
+	else if (index > MAXTEAM) index += NBTEAM - MAXTEAM;
+	if (index >= g_nbMenuStart) index = 1; // the last level had more items
 	SetMenu(WM_DECOR11, index);
 }
 
@@ -3184,7 +3185,7 @@ BOOL CEvent::CreateButtons()
 	int*	toolTips;
 	int		nbMenu;
 	POINT	pos;
-	BOOL	bMinimizeRedraw = FALSE;
+	BOOL	bMinimizeRedraw = FALSE, bBattle;
 
 	
 	for (int i = 0; table[m_index].buttons[i].message != 0; i++)
@@ -3200,18 +3201,15 @@ BOOL CEvent::CreateButtons()
 		toolTips = table[m_index].buttons[i].toolTips;
 		if (m_phase == WM_PHASE_BUILD && message == WM_DECOR11) // not in the original
 		{
-			g_bMenuStart = m_bBuildOfficialMissions && IsBattleWorld(GetWorld());
-			m_pDecor->SetBuildBattle(g_bMenuStart);
-			if (g_bMenuStart)
-			{
-				iconMenu = g_iconStart;
-				toolTips = g_tipStart;
-			}
+			bBattle = m_bBuildOfficialMissions && IsBattleWorld(GetWorld());
+			m_pDecor->SetBuildBattle(bBattle);
+			iconMenu = g_iconStart;
+			toolTips = bBattle ? g_tipStart : g_tipCoop;
 		}
 		nbMenu = iconMenu[0];
 		if (!m_bBuildOfficialMissions && m_phase == WM_PHASE_BUILD && message == WM_DECOR11)
 		{
-			nbMenu -= 6;  // original: 0x41d246 (sub ecx, 6 on the menu count)
+			nbMenu -= 3;  // original: 0x41d246 (sub ecx, 6 on the menu count), without the last three colors
 		}
 		if (m_phase == WM_PHASE_BUILD && (message == WM_DECOR5 || message == WM_DECOR6) && !HasFirstGame())
 		{

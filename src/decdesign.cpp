@@ -1305,7 +1305,13 @@ void CDecor::PlaceDecor10(POINT cel, int index, int fwKeys, BOOL bMix)
 
 	// Yellow, orange, blue and green Blupi (start positions)
 	// not in the original: from DESIGN_BLUPI5 on, the other colors. Without a place in the level, they begin next to these.
-	if ((index >= 1 && index <= 4) || (index >= DESIGN_BLUPI5 && index < DESIGN_BLUPI5 + NBTEAM - MAXTEAM && m_bBuildBattle))
+	// In a level that is not for battles, all but the first one are start places for co-op.
+	if (((index >= 1 && index <= 4) || (index >= DESIGN_BLUPI5 && index < DESIGN_BLUPI5 + NBTEAM - MAXTEAM)) && !m_bBuildBattle)
+	{
+		if (!bMix) return;
+		PlaceStart((index >= DESIGN_BLUPI5) ? index - DESIGN_BLUPI5 + MAXTEAM : index - 1, POINT(cel.x * DIMOBJX + 2, cel.y * DIMOBJY + 6), fwKeys & MK_CONTROL);
+	}
+	else if ((index >= 1 && index <= 4) || (index >= DESIGN_BLUPI5 && index < DESIGN_BLUPI5 + NBTEAM - MAXTEAM))
 	{
 		int team;
 		POINT pos;
@@ -1313,7 +1319,7 @@ void CDecor::PlaceDecor10(POINT cel, int index, int fwKeys, BOOL bMix)
 		if (!bMix) return;
 
 		team = (index >= DESIGN_BLUPI5) ? index - DESIGN_BLUPI5 + MAXTEAM : index - 1;
-		if ((fwKeys & MK_CONTROL) || !m_bBuildOfficialMissions) team = 0;
+		if (fwKeys & MK_CONTROL) team = 0; // original: also in the levels of the player, see PlaceStart
 
 		pos = POINT(cel.x * DIMOBJX + 2, cel.y * DIMOBJY + 6);
 		if (pos.x == m_blupiStartPos[team].x && pos.y == m_blupiStartPos[team].y && (team < MAXTEAM || m_startTeams & 1 << team))
@@ -1332,7 +1338,7 @@ void CDecor::PlaceDecor10(POINT cel, int index, int fwKeys, BOOL bMix)
 			}
 		}
 
-		if ((fwKeys & MK_CONTROL) || !m_bBuildOfficialMissions)
+		if (fwKeys & MK_CONTROL)
 		{
 			for (i = 1; i < MAXTEAM; i++)
 			{

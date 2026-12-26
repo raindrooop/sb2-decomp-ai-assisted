@@ -233,7 +233,7 @@ extern int		CoopGetDoorNeed();		// how many players must be at a door until all 
 extern int		CoopGetDoorChoice();	// what the host has chosen: 1..MAXCOOP, MAXCOOP = all of them
 extern void		CoopSetDoorChoice(int nb);
 extern BOOL		CoopHasFirstGame();		// do all players have it?
-extern int		CoopFindOld();			// host: somebody whose version doesn't know the start places of the teams 5 to 8 (LevelTeams), or -1
+extern int		CoopFindOld();			// host: somebody whose version doesn't know the start places of the teams 5 to 8 or for co-op (LevelTeams), or -1
 extern int		CoopGetNbBattle(int game);	// how many levels for battles does this game have?
 extern BOOL		CoopCanCheat();
 extern int		CoopGetLives();			// how many each player has at the beginning, 0: they are not counted
@@ -274,7 +274,8 @@ extern void		CoopEntered();
 
 // For the battles.
 extern int		CoopGetTeam(int player);		// 0..NBTEAM - 1. Several players can have the same one
-extern int		CoopGetStartTeam(int player);	// the same when the level has begun, or -1 if he was not there
+extern int		CoopGetStartTeam(int player);	// the same when the level has begun, or -1 if he was not there. Not in a battle: see StartChoose
+extern void		StartChoose(void* pLevel, const int* pColor, BYTE* pPlace);		// decbattle.cpp
 extern BOOL		CoopIsTicked(int player);		// has he said in the lobby that he is ready?
 extern void		CoopNextTeam();
 extern void		CoopTick();
