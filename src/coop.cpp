@@ -1745,7 +1745,7 @@ static void CheckOut()
 }
 
 static void StopEntering();
-static void InitSamples(int player);
+static void InitSamples(int player, BOOL bBack = FALSE);
 
 static void SetOut(int player, int reason)
 {
@@ -1834,7 +1834,7 @@ static void SetBack(int player)
 	if ( g_state != COOP_PLAY || !CoopIsPlayer(player) || !g_player[player].bRevive || !g_player[player].bOut || g_bNext )  return;
 	g_player[player].bRevive = FALSE;
 	g_player[player].bOut = FALSE;
-	InitSamples(player);
+	InitSamples(player, TRUE);
 	SendSure(&msg, sizeof(msg));
 	SendLobby();
 }
@@ -1850,7 +1850,7 @@ void CoopComeBack()
 		return;
 	}
 	g_player[g_self].bOut = FALSE;
-	InitSamples(g_self);
+	InitSamples(g_self, TRUE);
 	g_pLink->Send(0, &msg, sizeof(msg), TRUE);
 }
 
@@ -1922,13 +1922,15 @@ int CoopGetEntering()
 	return -1;
 }
 
-static void InitSamples(int player)
+// bBack: he had no life left, and is there again.
+
+static void InitSamples(int player, BOOL bBack)
 {
 	g_player[player].nbSample = 0;
 	g_player[player].bNew     = FALSE;
 	g_player[player].late     = 1.0*g_speed;
 	g_player[player].delay    = 2.5*g_speed;
-	ShareEnter(player);
+	ShareEnter(player, bBack);
 }
 
 // pState is how the level is after CoopGetStep() steps. What this computer has got from the others but has not
@@ -2401,7 +2403,7 @@ static void ReceivePlayer(const BYTE* pData, int size)
 			else if ( out.player != g_self && g_player[out.player].bOut )
 			{
 				g_player[out.player].bOut = FALSE;
-				InitSamples(out.player);
+				InitSamples(out.player, TRUE);
 			}
 			break;
 

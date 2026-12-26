@@ -556,7 +556,7 @@ void CDecor::CoopDrawNames()
 		char	res[100], str[100];
 		POINT	pos = HudPos(LXIMAGE / 2, 150 + DIMTEXTY + 2);
 
-		LoadString(TX_COOPWAITDOOR, res, 100);
+		LoadString(CoopGetOption(COOPOPTION_ONCE) ? TX_COOPWAITGOAL : TX_COOPWAITDOOR, res, 100);
 		sprintf(str, res, i, j);
 		DrawTextCenter(m_pPixmap, HudPos(LXIMAGE / 2, 150), str, FONTGOLD);
 		LoadString(TX_GOALKEYS, str, 100);

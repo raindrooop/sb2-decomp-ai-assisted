@@ -279,7 +279,7 @@ network or the internet. They can go through a whole game together, or play one 
   new: the game makes them from its own yellow Blupi when it starts. The lobby also shows all keys for the level, and
   below the small map what the host has chosen.
 - The host has a page with all settings of the game. The button with the gauge, below the small map, opens it:
-  - **Rules**: the lives for each player, how many players a door needs, who has to be at the end of a level, a key to
+  - **Rules**: the lives for each player, how many players a door needs, who has to reach the end of a level, a key to
     go to a teammate (Tab), and who can cheat.
   - **Connection**: whether friends can [join over the internet](#over-the-internet).
   - **What you play**: the levels of the first game, those of the second or custom levels, then the level, and the saved
@@ -293,7 +293,7 @@ network or the internet. They can go through a whole game together, or play one 
   eight saved games on the settings page. An empty one begins a new game. At first, it is the one that was used last.
   The lives of the host's saved game are not changed.
 - In a game that begins in the hub, each of the other players gets a copy of the host's saved game in a free slot, with
-  the name of the host: "Bob's Save File". It is updated after each level, also in later games with the same host. If the
+  the online name of the host: "Bob's Save File". It is updated after each level, also in later games with the same host. If the
   host plays with another saved game than the first one, there is a copy for each: "Bob's Save File 3" is the third. Doors
   are only opened in it and never closed, so you can go on with it alone. Your other saved games are never changed. If
   you give the copy another name, it is yours and stays as it is. A button in the lobby turns this off.
@@ -318,10 +318,11 @@ network or the internet. They can go through a whole game together, or play one 
   joined, with the name in the color of the Blupi.
 - A level goes on until one player reaches the goal. The cameras of all the others go there for the end of the level
   (their Blupis stay where they are).
-- On the settings page, the host can also choose that everybody has to be at the end, the red arrow or the key. Those
-  who get there first stop and wait for the others, and nothing can hurt them. This also works where the end hangs in
-  the air, and under water they need no air there. An arrow key or a jump lets them go on, for example to help somebody.
-  Players who have no lives left don't count.
+- On the settings page, the host can also choose that everybody has to reach the end, the red arrow or the key. It is
+  enough if each player touches it once, when all the chests are there that the level needs. The players don't have to
+  be there at the same time. Who gets there stops and waits for the others, and nothing can hurt him. This also works
+  where the end hangs in the air, and under water nobody needs air there. An arrow key or a jump lets him go on, for
+  example to help somebody, and his touch still counts. Players who have no lives left are not needed.
 - After a single level, everybody is back in the lobby, and nothing is kept. After an accident, Blupi comes back at the
   last safe place.
 - T opens a line to write to the others during a level. Enter sends it, Esc closes it. What somebody writes appears in a

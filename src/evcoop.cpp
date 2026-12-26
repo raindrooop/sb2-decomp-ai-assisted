@@ -646,6 +646,7 @@ BOOL CEvent::CoopCreate()
 	CoopSetOption(COOPOPTION_WARP, GetSetting(SET_COOPWARP) == 1);
 	CoopSetOption(COOPOPTION_CHEAT, GetSetting(SET_COOPCHEAT) == 1);
 	CoopSetOption(COOPOPTION_GOAL, GetSetting(SET_COOPGOAL) == 1);
+	CoopSetOption(COOPOPTION_ONCE, TRUE);
 	CoopSetDoorChoice(max(GetSetting(SET_COOPDOORS), 1));
 	CoopSetLives(min(max(GetSetting(SET_COOPLIVES), 0), COOP_MAXLIVES));
 	g_bNewGame = TRUE;

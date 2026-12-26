@@ -49,7 +49,7 @@ enum // CoopAction::kind
 	SHARE_SIZE,			// value = SIZE_TINY..., see cheats.h. Version 1.1 doesn't know this one and the next one
 	SHARE_BRING,		// a cheat: all come to him. x, y: his place, endX, endY: the last one where he was safe
 	SHARE_GOAL,			// value: he waits at the goal, or not any more. x, y: his place. Version 1.1 doesn't know this one and the next one
-	SHARE_ALLGOAL,		// all are at the goal: the level is won (only from the host). id, x, y: one of them
+	SHARE_ALLGOAL,		// all have reached the goal: the level is won (only from the host). id, x, y: one of them
 	SHARE_GIVEN,		// value: the cheats that the host has switched on for everybody, see cheats.h. Version 1.1 doesn't know this one and the next one
 	SHARE_GIFT,			// value: a cheat of the host that everybody gets now
 	SHARE_MAX
@@ -118,10 +118,10 @@ extern void	ShareEmote(int sound, POINT pos);
 extern BOOL	ShareIsWatching();					// does this player only look at the one who has reached the goal?
 extern int	ShareGetDoor(int door);				// Blupi is at this door: which one does he go through now?
 extern int	ShareCountDoor(int* pNb);			// how many wait where this player waits, or 0
-extern BOOL	ShareIsGoalForAll();				// do all have to be at the goal?
+extern BOOL	ShareIsGoalForAll();				// do all have to reach the goal?
 extern BOOL	ShareIsWaiting();					// does this player wait there for the others?
-extern int	ShareCountGoal(int* pNb);			// how many wait there with him, or 0
-extern void	ShareGoalEnter();					// somebody has come into the level: he has to know who waits
+extern int	ShareCountGoal(int* pNb);			// if he waits: how many have reached it, or 0
+extern void	ShareGoalEnter();					// somebody has come into the level: he has to know who has reached the goal
 extern BOOL	ShareAcceptDoor(int door);			// host: may the group go through it?
 extern void	ShareAllDoors(BOOL bOpen);
 extern void	ShareStopCloud(int player);
@@ -131,7 +131,7 @@ extern void	ShareBring(POINT pos, POINT valid);
 extern void	ShareGiven(int given);
 extern void	ShareGift(int cheat);
 extern BOOL	ShareIsLeaving();					// has somebody reached the goal, or does the group go through a door?
-extern void	ShareEnter(int player);				// this player comes into the level
+extern void	ShareEnter(int player, BOOL bBack = FALSE);	// this player comes into the level, or he is back with new lives
 extern BYTE	ShareGetCrate(short* pOffset);		// the crates that this player moves
 
 // For the messages (coop.cpp).

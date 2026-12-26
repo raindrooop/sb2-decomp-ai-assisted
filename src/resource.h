@@ -213,6 +213,7 @@
 #define TX_COOPGOES                     587
 #define TX_COOPATDOOR                   588
 #define TX_COOPCHEST                    594
+#define TX_COOPWAITGOAL                 801
 #define TX_GIFTHOSTOVER                 819
 #define TX_GIFTHOST                     818
 #define TX_GIFTOVER                     817

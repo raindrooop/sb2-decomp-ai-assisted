@@ -67,7 +67,8 @@ enum // CoopSetOption, the choices of the host
 	COOPOPTION_WARP = 1,	// is there a key to go to the others?
 	COOPOPTION_CHEAT = 2,	// may all players cheat, or only the host?
 	COOPOPTION_DOORS = 4,	// this bit and the next two: how many players a door needs, see CoopGetDoorNeed
-	COOPOPTION_GOAL = 32	// do all have to be at the goal? See "Everybody at the goal" in decshare.cpp. Version 1.1 doesn't know it
+	COOPOPTION_GOAL = 32,	// do all have to reach the goal? See "Everybody at the goal" in decshare.cpp. Version 1.1 doesn't know it
+	COOPOPTION_ONCE = 64	// is it enough if each one has touched it once? Always, but a host with version 1.2 doesn't know it
 };
 
 enum // CoopGetEvent

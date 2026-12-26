@@ -582,6 +582,7 @@ public:
 	void	ShareCheat();
 	void	ShareLeave();
 	void	ShareGetOut(POINT pos, int type);
+	void	ShareTakeBlupi();
 	void	ShareGoToDoor(int door, int player, POINT pos);
 	int		ShareGetNb(int type);
 	void	ShareCount();
@@ -592,7 +593,7 @@ public:
 	BOOL	GoalTouches();
 	BOOL	GoalIsAir();
 	int		GetRuleTime();
-	void	GoalWait(int num);
+	void	GoalWait(int num, BOOL bAgain = FALSE);
 	void	GoalLeave();
 	void	GoalBegin();
 	void	GoalMove();

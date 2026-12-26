@@ -1722,7 +1722,7 @@ void CDecor::CheatAction(int cheat)
 				m_blupiPos = mob->posCurrent;
 				if (m_nbTresor >= m_totalTresor && ShareIsGoalForAll()) // not in the original
 				{
-					GoalWait(i);
+					GoalWait(i, TRUE);
 					break;
 				}
 				if (m_nbTresor >= m_totalTresor)
